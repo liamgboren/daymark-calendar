@@ -1,0 +1,598 @@
+.editor {
+  height: calc(100dvh - 76px - var(--warning-height, 0px));
+  min-height: 550px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 18px 16px;
+  background: #efefec;
+  --side: clamp(184px, 16vw, 260px);
+  font-size: 13px;
+}
+.editor h2 {
+  font-size: 17px;
+}
+.editor h3,
+.editor h4 {
+  font-size: 14px;
+}
+.row,
+.editbar,
+.paperbar,
+.zoombar,
+.inshead,
+.field,
+.color {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.editbar {
+  height: 42px;
+  gap: 12px;
+  flex: none;
+}
+.editbar .num {
+  width: 109px;
+}
+.projectName {
+  border: 1px solid transparent;
+  font-size: 16px;
+  font-weight: 600;
+  background: transparent;
+  padding: 6px 8px;
+  width: 16vw;
+  border-radius: 8px;
+  min-width: 100px;
+}
+.projectName:hover,
+.projectName:focus {
+  background: white;
+  border-color: #ddd;
+}
+.spacer {
+  flex: 1;
+}
+.editor .btn,
+.editor .primary {
+  height: 36px;
+  padding: 0 13px;
+}
+.editor .icon {
+  height: 30px;
+  min-width: 30px;
+}
+.editor .num,
+.editor .select select {
+  height: 34px;
+  font-size: 13px;
+  padding-left: 9px;
+}
+.editor .num {
+  gap: 5px;
+  padding-right: 6px;
+}
+.editor .num input::-webkit-inner-spin-button {
+  margin: 0;
+  width: 9px;
+}
+.editor .select select {
+  padding-right: 26px;
+}
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+.library,
+.work,
+.inspector,
+.timeline {
+  border-radius: 15px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: white;
+  display: flex;
+}
+.rail,
+.shelf,
+.inspector,
+.work,
+.layers,
+.stack,
+.template > button,
+.timeline button,
+.tiles button,
+.assets button {
+  display: flex;
+  flex-direction: column;
+}
+.rail {
+  padding: 10px 7px;
+  gap: 7px;
+}
+.rail button {
+  width: 51px;
+  height: 57px;
+  gap: 4px;
+  border-radius: 10px;
+  flex-direction: column;
+  font-size: 12px;
+}
+.rail button:hover,
+.tiles button:hover,
+.layer:hover,
+.daypicker button:hover,
+.timeline button:hover {
+  background: #f4f4f2;
+}
+.on,
+.rail button.on,
+.daypicker .on,
+.layer.on {
+  background: #e9eae6;
+  font-weight: 600;
+}
+.rail button.on {
+  background: #262724;
+  color: white;
+}
+.shelf {
+  padding: 12px 0 0 15px;
+  border-left: 1px solid #eee;
+  width: var(--side);
+  gap: 12px;
+}
+.shelf > .row,
+.shelf > .search,
+.shelf > .primary {
+  margin-right: 14px;
+}
+.shelf .row {
+  justify-content: space-between;
+}
+.search {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: #f4f4f2;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: #777;
+}
+.search input {
+  background: none;
+  min-width: 0;
+  border: none;
+  outline: none;
+}
+.scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d6d7d3 transparent;
+  min-height: 0;
+  flex: 1;
+}
+.shelf > .scroll {
+  padding: 0 12px 15px 0;
+}
+.template {
+  margin-bottom: 18px;
+}
+.template > button {
+  width: 100%;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+}
+.mini,
+.thumb,
+.exportpaper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eeefeb;
+  height: clamp(145px, 21vh, 240px);
+  border-radius: 10px;
+  padding: 12px;
+  border: 1px solid transparent;
+  margin-bottom: 5px;
+}
+.mini .paper,
+.thumb .paper,
+.exportpaper .paper,
+.proof .paper {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  filter: drop-shadow(0 2px 3px #1719121a);
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.mini .paper,
+.proof .paper,
+.exportpaper .paper,
+.thumb .paper {
+  height: 100%;
+  width: 100%;
+  background: transparent !important;
+}
+.mini.big {
+  height: 45vh;
+}
+.template button:hover .mini {
+  border-color: #999;
+}
+.empty:not(:only-child) {
+  display: none;
+}
+.stack {
+  gap: 13px;
+}
+.tiles,
+.assets,
+.stickers,
+.choicegrid,
+.daypicker {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.tiles button {
+  border: 1px solid #e3e4e0;
+  border-radius: 8px;
+  height: 76px;
+  font-size: 12px;
+}
+.assets button {
+  overflow: hidden;
+}
+.assets img {
+  width: 100%;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 7px;
+}
+.assets span,
+.layer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+.stickers {
+  grid-template-columns: repeat(4, 1fr);
+  font-size: 24px;
+  gap: 6px;
+}
+.stickers span {
+  display: none;
+}
+.choicegrid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  padding: 14px;
+  background: #f6f6f4;
+  border-radius: 10px;
+}
+.daypicker {
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 22px;
+}
+.daypicker button {
+  height: 32px;
+  border-radius: 8px;
+}
+.daypicker button.on {
+  background: #222;
+  color: white;
+}
+textarea {
+  height: auto;
+  padding: 12px;
+  resize: vertical;
+}
+.work {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background-color: #e6e7e3;
+  background-image: radial-gradient(#cfcfca 0.8px, transparent 0.95px);
+  background-size: 16px 16px;
+}
+.paperbar {
+  padding: 6px 10px 6px 18px;
+  background: #fff;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #62645f;
+}
+.stage {
+  flex: 1;
+  min-height: 0;
+  user-select: none;
+  touch-action: none;
+  margin-bottom: 45px;
+}
+.stage > svg {
+  display: block;
+}
+.zoombar,
+.guidemenu {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 2px 6px #21231212;
+  white-space: nowrap;
+  padding: 3px 14px 3px 5px;
+  border-radius: 10px;
+  gap: 11px;
+  font-size: 12px;
+}
+.zoombar span {
+  height: 17px;
+  border-right: 1px solid var(--line);
+}
+.guidemenu {
+  transform: none;
+  right: 10px;
+  top: 44px;
+  left: auto;
+  bottom: auto;
+  display: grid;
+  gap: 11px;
+  padding: 16px;
+  z-index: 3;
+  font-size: 13px;
+}
+.inspector {
+  width: clamp(262px, 20vw, 324px);
+  flex: none;
+}
+.inshead {
+  height: 46px;
+  flex: none;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+.inshead .row {
+  gap: 0;
+}
+.properties {
+  padding: 4px 16px 15px;
+}
+.properties p,
+.layers p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.properties .stack {
+  gap: 11px;
+}
+.field,
+.color,
+.alignbuttons {
+  justify-content: space-between;
+}
+.field .select {
+  max-width: 64%;
+}
+.color input {
+  margin-left: auto;
+}
+.color small {
+  min-width: 56px;
+}
+input[type='color'] {
+  width: 35px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.properties h4 {
+  margin: 4px 0;
+}
+.split {
+  height: 9px;
+  cursor: ns-resize;
+  position: relative;
+  flex: none;
+  border-top: 1px solid #ddd;
+}
+.split:after {
+  content: '';
+  height: 4px;
+  background: #d6d7d3;
+  width: 36px;
+  position: absolute;
+  left: calc(50% - 18px);
+  top: -2px;
+  border-radius: 8px;
+}
+.layers {
+  min-height: 0;
+  flex: none;
+}
+.layers .inshead {
+  height: 34px;
+}
+.layers .scroll {
+  padding: 0 9px 8px;
+}
+.layer {
+  border-radius: 7px;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.layer > svg {
+  color: #888;
+}
+.layer .icon {
+  color: #6d6e6a;
+}
+.timeline {
+  flex: none;
+  height: clamp(92px, 12.5vh, 134px);
+  padding: 8px;
+  gap: 6px;
+}
+.timeline button {
+  gap: 3px;
+  flex: 1;
+  border-radius: 9px;
+  padding: 5px;
+  min-width: 0;
+  border: 1px solid transparent;
+}
+.timeline .selected {
+  border: 1.6px solid #242522;
+  background: #f3f3ef;
+}
+.timeline button span {
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.thumb {
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  padding: 0;
+  background: none;
+  margin: 0;
+}
+.state {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ccc;
+}
+.s已编辑 {
+  background: #6684ba;
+}
+.s已完成 {
+  background: #2f9a70;
+}
+.s待检查 {
+  background: #ee8756;
+}
+@media (max-height: 850px) {
+  .editor {
+    height: calc(100dvh - 64px - var(--warning-height, 0px));
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .timeline {
+    padding: 5px;
+  }
+}
+@media (max-width: 1150px) {
+  .workspace {
+    gap: 6px;
+  }
+  .editor {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .rail {
+    padding: 7px 3px;
+  }
+  .rail button {
+    width: 43px;
+  }
+  .shelf {
+    padding-left: 10px;
+  }
+  .editbar {
+    gap: 6px;
+  }
+  .editbar .btn {
+    padding: 0 8px;
+  }
+  .top .projects {
+    padding: 0 10px;
+  }
+  .zoombar {
+    gap: 6px;
+  }
+}
+.export {
+  max-width: 1430px;
+  width: 93%;
+  margin: 30px auto;
+}
+.outlayout {
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 20px;
+  align-items: start;
+  margin-top: 22px;
+}
+.outlayout .panel {
+  padding: 24px;
+}
+.outlayout aside {
+  position: sticky;
+  top: 20px;
+  gap: 16px;
+}
+.outlayout hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  margin: 3px 0;
+}
+.outlayout p {
+  line-height: 1.8;
+  color: #72736f;
+  font-size: 13px;
+}
+.outgrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 13px;
+  margin-top: 18px;
+}
+.outgrid article {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fafaf9;
+}
+.outgrid .included {
+  border-color: #aaa9a4;
+  background: #fff;
+}
+.exportpaper {
+  width: 100%;
+  height: clamp(135px, 18vh, 215px);
+  padding: 9px;
+  margin: 10px 0;
+}
+.exportpaper:hover {
+  background: #e6e6e3;
+}
+.warning {
+  color: #b75c22;
+}
+.loading {
+  padding: 22px 44px;
+  border-radius: 12px;
+  background: white;
+}
+@media (max-width: 1190px) {
+  .outgrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

@@ -1,0 +1,389 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import { initialize, write, resetActive, projectList, deleteProject } from './storage'
+import {
+  FolderOpen,
+  CircleHelp,
+  Check,
+  CloudCheck,
+  Plus,
+  CloudOff,
+  Trash2,
+  Download,
+  Upload,
+} from 'lucide-react'
+import { project, empty, builtin, resize, months, uid, units, kind, languages } from './model'
+import { Icon, Modal, saveBlob } from './ui'
+import Setup from './Setup'
+import Editor from './Editor'
+import Export from './Export'
+import './style.css'
+import './editor.css'
+const draftFor = (p) => ({ w: p.w, h: p.h, unit: p.unit, example: true, custom: p.custom })
+// Photos are stored once per project even when reused on all twelve cards.
+function packProject(p) {
+  const assets = new Map(p.assets.map((a, k) => [a.src, k]))
+  return {
+    ...p,
+    time: Date.now(),
+    pages: p.pages.map((v) => ({
+      ...v,
+      items: v.items.map((i) =>
+        assets.has(i.src) ? { ...i, assetIndex: assets.get(i.src), src: undefined } : i,
+      ),
+    })),
+  }
+}
+function unpackProject(p) {
+  return {
+    ...p,
+    pages: p.pages.map((v) => ({
+      ...v,
+      items: v.items.map((i) =>
+        i.assetIndex != null ? { ...i, src: p.assets[i.assetIndex]?.src, assetIndex: undefined } : i,
+      ),
+    })),
+  }
+}
+function validPage(v) {
+  return (
+    v &&
+    typeof v.bg === 'string' &&
+    Array.isArray(v.items) &&
+    v.items.every(
+      (i) =>
+        i &&
+        Object.hasOwn(kind, i.type) &&
+        typeof i.name === 'string' &&
+        [i.x, i.y, i.w, i.h].every(Number.isFinite) &&
+        (i.src == null || i.src === './fuji.png') &&
+        (i.text == null || typeof i.text === 'string') &&
+        ((i.type !== 'month' && i.type !== 'grid') || Object.hasOwn(languages, i.lang)) &&
+        (i.type !== 'grid' ||
+          (i.days &&
+            ['narrow', 'short', 'long'].includes(i.weekFormat) &&
+            Number.isInteger(i.cols) &&
+            i.cols > 0 &&
+            i.cols <= 31 &&
+            [5, 6].includes(i.rows))),
+    )
+  )
+}
+function validProject(x) {
+  return (
+    x?.started &&
+    typeof x.name === 'string' &&
+    typeof x.id === 'string' &&
+    [x.w, x.h].every((n) => Number.isFinite(n) && n >= 10 && n <= 1000) &&
+    Object.hasOwn(units, x.unit) &&
+    Number.isInteger(x.year) &&
+    months.includes(x.m) &&
+    Array.isArray(x.chosen) &&
+    x.chosen.every((m) => months.includes(m)) &&
+    Array.isArray(x.assets) &&
+    x.assets.every(
+      (a) =>
+        typeof a?.name === 'string' &&
+        typeof a.src === 'string' &&
+        /^data:image\/(png|jpeg|webp|gif|bmp|avif);base64,/i.test(a.src),
+    ) &&
+    Array.isArray(x.pages) &&
+    x.pages.length === 12 &&
+    x.pages.every(
+      (v) =>
+        validPage(v) &&
+        v.events &&
+        Object.values(v.events).every((e) => !e || typeof e.text === 'string'),
+    )
+  )
+}
+function App({ initial, initialTemplates, temporary }) {
+  const [p, put] = useState(initial),
+    [templates, store] = useState(initialTemplates),
+    [step, go] = useState(initial.started ? 1 : 0),
+    [draft, setDraft] = useState(draftFor(p))
+  const [dialog, show] = useState(''),
+    [list, projects] = useState([]),
+    [status, state] = useState(temporary ? '临时编辑' : '已保存'),
+    [toast, say] = useState('')
+  const importer = useRef(),
+    timer = useRef(),
+    history = useRef({ back: [], forward: [] })
+  function notify(text) {
+    say(text)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => say(''), 3300)
+  }
+  useEffect(() => {
+    if (!p.started) return
+    state((previous) => (previous === '临时编辑' ? previous : '正在保存…'))
+    let live = true
+    const persist = () => {
+      write('project:' + p.id, packProject(p)).then((saved) => {
+        if (live) state(saved ? '已保存' : '临时编辑')
+      })
+    }
+    const id = setTimeout(persist, 300)
+    const flush = () => {
+      clearTimeout(id)
+      persist()
+    }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      live = false
+      clearTimeout(id)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [p])
+  const unsaved = status === '临时编辑'
+  useEffect(() => {
+    if (!unsaved || !p.started) return
+    function warn(e) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved, p.started])
+  function change(patch, key) {
+    const h = history.current,
+      now = Date.now()
+    if (key !== 'skip') {
+      if (!key || h.last !== key || now - h.time > 650) h.back = [...h.back.slice(-59), p]
+      h.last = key
+      h.time = now
+      h.forward = []
+    }
+    put({ ...p, ...patch })
+  }
+  function undo(redo = false) {
+    const h = history.current,
+      source = redo ? h.forward : h.back,
+      other = redo ? h.back : h.forward
+    if (!source.length) return
+    other.push(p)
+    h.last = null
+    const prev = source.pop()
+    put({ ...prev, chosen: p.chosen, bleed: p.bleed, crop: p.crop })
+  }
+  function start(scale) {
+    const { w, h, unit, custom, example } = draft
+    let pages = p.pages
+    if (!p.started) pages = months.map((i) => (!i && example ? builtin({ ...p, w, h }) : empty()))
+    else if (p.w !== w || p.h !== h) pages = p.pages.map((page) => resize(page, p, { w, h }, scale))
+    if (!p.started || w !== p.w || h !== p.h || unit !== p.unit)
+      change({ w, h, unit, custom, started: true, pages }, p.started ? undefined : 'skip')
+    go(1)
+  }
+  function nav(i) {
+    if (i === 0) setDraft(draftFor(p))
+    go(i)
+  }
+  async function files() {
+    if (p.started && !(await write('project:' + p.id, packProject(p)))) state('临时编辑')
+    try {
+      projects((await projectList()).filter(validProject))
+    } catch {
+      projects(p.started ? [packProject(p)] : [])
+      notify('暂时无法读取项目列表，可先备份当前项目')
+    }
+    show('files')
+  }
+  function open(x) {
+    history.current = { back: [], forward: [] }
+    put(x)
+    setDraft(draftFor(x))
+    go(x.started ? 1 : 0)
+    show('')
+    if (!x.started) resetActive()
+  }
+  function backup() {
+    const data = JSON.stringify({ format: 'DayMark-v1', project: packProject(p) })
+    saveBlob(new Blob([data], { type: 'application/json' }), 'DayMark_' + p.year + '.daymark.json')
+  }
+  async function restore(e) {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text())
+      if (data.format !== 'DayMark-v1' || !validProject(data.project)) throw Error()
+      open({ ...unpackProject(data.project), id: uid() })
+    } catch {
+      notify('请选择有效的 DayMark 项目备份文件')
+    }
+  }
+  function saveTemplates(arr) {
+    store(arr)
+    write('templates', arr).then((ok) => {
+      if (!ok) notify('模板仅在当前页面可用，请及时导出模板')
+    })
+  }
+  const common = { p, change, notify, nav }
+  return (
+    <>
+      <header className="top">
+        <div className="brand">
+          <img src={window.logoArt || './mark.svg'} />
+          DayMark
+        </div>
+        <nav>
+          {['选择尺寸', '设计日历', '导出文件'].map((t, i) => (
+            <React.Fragment key={i}>
+              {i > 0 && <span className="connector" />}
+              <button
+                className={step === i ? 'current' : i < step ? 'past' : ''}
+                onClick={() => {
+                  if (i !== step) {
+                    if (step === 0 && i === 1) document.querySelector('.begin button').click()
+                    else nav(i)
+                  }
+                }}
+                disabled={step === 0 && i === 2}
+              >
+                <i>{step > i ? <Check size={14} /> : i + 1}</i>
+                {t}
+              </button>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="headTools">
+          {unsaved ? (
+            <button
+              className="saved temporary"
+              onClick={files}
+              title="当前更改无法自动保存，关闭前请备份项目"
+            >
+              <CloudOff size={16} />
+              临时编辑
+            </button>
+          ) : (
+            step !== 0 && (
+              <span className="saved">
+                <CloudCheck size={16} />
+                {status}
+              </span>
+            )
+          )}
+          <button className="projects" onClick={files}>
+            <FolderOpen size={18} />
+            我的项目
+          </button>
+          <Icon title="使用帮助" onClick={() => show('help')}>
+            <CircleHelp size={20} />
+          </Icon>
+        </div>
+      </header>
+      {unsaved && p.started && (
+        <div className="storage-warning" role="alert">
+          无法自动保存。刷新或关闭页面前，请备份项目。
+          <button onClick={backup}>备份项目</button>
+        </div>
+      )}
+      {step === 0 && <Setup {...{ p, start, draft, setDraft }} />}
+      {step === 1 && (
+        <Editor
+          key={p.id}
+          {...common}
+          {...{ undo, history: history.current, templates, saveTemplates, dialog }}
+        />
+      )}
+      {step === 2 && <Export {...common} />}
+      {toast && (
+        <div role="status" className="toast">
+          {toast}
+        </div>
+      )}
+      {dialog === 'files' && (
+        <Modal
+          title="我的项目"
+          close={() => show('')}
+          footer={
+            <button className="primary" onClick={() => open(project())}>
+              <Plus />
+              新建日历
+            </button>
+          }
+        >
+          <p>
+            {unsaved
+              ? '当前更改仅在此页面保留。请在关闭或刷新前备份项目，下次可导入继续编辑。'
+              : '项目和上传的素材保存在当前浏览器。清除网站数据会删除本地项目。'}
+          </p>
+          <div className="row backup-tools">
+            <button className="btn" onClick={() => importer.current.click()}>
+              <Upload />
+              导入项目
+            </button>
+            <input type="file" hidden ref={importer} accept=".json" onChange={restore} />
+            {p.started && (
+              <button className="btn" onClick={backup}>
+                <Download />
+                备份当前项目
+              </button>
+            )}
+          </div>
+          {list.map((x) => (
+            <div className="project" key={x.id}>
+              <button onClick={() => open(unpackProject(x))}>
+                <b>{x.name || '未命名日历'}</b>
+                <small>
+                  {x.year} 年 · {x.w} × {x.h} mm · {new Date(x.time).toLocaleString()}
+                </small>
+              </button>
+              <Icon
+                title="删除项目"
+                onClick={async () => {
+                  if (confirm('确认删除「' + x.name + '」？')) {
+                    try {
+                      await deleteProject(x.id)
+                    } catch {
+                      notify('项目删除失败，原项目已保留')
+                      return
+                    }
+                    if (p.id === x.id) open(project())
+                    projects(list.filter((v) => v.id !== x.id))
+                  }
+                }}
+              >
+                <Trash2 />
+              </Icon>
+            </div>
+          ))}
+        </Modal>
+      )}
+      {dialog === 'help' && (
+        <Modal title="DayMark 使用帮助" close={() => show('')}>
+          <h3>01　选择尺寸</h3>
+          <p>按裁切后的成品尺寸设置宽高，支持 10–1000 mm。示例日历将带入一月，也可以选择空白纸张。</p>
+          <h3>02　设计日历</h3>
+          <p>
+            单击或拖入组件，双击日期添加纪念日，双击文字直接修改。按住 Shift 多选。中键平移，滚轮缩放，按
+            0 适合画布。将设计套用到其他月份后，月份和网格会自动更新。
+          </p>
+          <p>
+            Ctrl + Z 撤销，Ctrl + Shift + Z 重做，Ctrl + C / V 复制粘贴，Ctrl + D 创建副本，Ctrl + G
+            组合，Delete 删除，方向键微调位置。
+          </p>
+          <h3>03　导出文件</h3>
+          <p>
+            检查所选月份，生成 PNG、JPG 和合并 PDF。成品线内 5 mm
+            为安全区。如需满版印刷，可手动把背景照片延伸至 3 mm
+            出血线。未旋转且紧贴裁切线的照片会自动镜像补出血，打印时选择实际大小。
+          </p>
+        </Modal>
+      )}
+    </>
+  )
+}
+async function boot() {
+  const { current, templates, temporary } = await initialize()
+  const initial = validProject(current) ? unpackProject(current) : project()
+  const personal = Array.isArray(templates)
+    ? templates.filter((t) => typeof t?.name === 'string' && validPage(t.page))
+    : []
+  createRoot(document.getElementById('root')).render(
+    <App initial={initial} initialTemplates={personal} temporary={temporary} />,
+  )
+}
+boot()
