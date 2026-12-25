@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="DayMark 日历图标">
+  <style>
+    .calendar { transform-box: fill-box; transform-origin: center; animation: hop 3.2s ease-in-out infinite; }
+    .eyes { transform-box: fill-box; transform-origin: center; animation: blink 5.6s ease-in-out infinite; }
+    .pupils { transform-box: fill-box; transform-origin: center; animation: look 5.6s ease-in-out infinite; }
+    @keyframes hop {
+      0%, 68%, 100% { transform: translateY(0) rotate(0); }
+      74% { transform: translateY(-1.4px) rotate(-2.5deg); }
+      80% { transform: translateY(.2px) rotate(1.7deg); }
+      86% { transform: translateY(-.35px) rotate(-.7deg); }
+      92% { transform: translateY(0) rotate(0); }
+    }
+    @keyframes blink {
+      0%, 46%, 50%, 100% { transform: scaleY(1); }
+      48% { transform: scaleY(.08); }
+    }
+    @keyframes look {
+      0%, 12%, 40%, 68%, 100% { transform: translate(0, 0); }
+      20%, 30% { transform: translate(-1.35px, -.1px); }
+      48%, 58% { transform: translate(1.35px, .1px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .calendar, .eyes, .pupils { animation: none; }
+    }
+  </style>
+  <g class="calendar">
+    <rect x="2" y="6" width="36" height="32" rx="8" fill="#ff5736"/>
+    <path d="M12 3v8M28 3v8" stroke="#1b1b1a" stroke-width="4.4" stroke-linecap="round"/>
+    <g class="eyes">
+      <path d="M10 20h10a8 8 0 0 1-8 8h-2zM21 20h10a8 8 0 0 1-8 8h-2z" fill="#fff"/>
+      <g class="pupils" fill="#1b1b1a">
+        <ellipse cx="14.2" cy="23.1" rx="1.55" ry="2.5"/>
+        <ellipse cx="25.2" cy="23.1" rx="1.55" ry="2.5"/>
+        <ellipse cx="13.65" cy="22.1" rx=".4" ry=".58" fill="#fff"/>
+        <ellipse cx="24.65" cy="22.1" rx=".4" ry=".58" fill="#fff"/>
+      </g>
+    </g>
+  </g>
+</svg>

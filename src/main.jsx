@@ -1,6 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { validCollage } from './collage.js'
 import { createRoot } from 'react-dom/client'
-import { initialize, write, resetActive, projectList, deleteProject } from './storage'
+import {
+  initialize,
+  write,
+  writeProject,
+  revisionOf,
+  isPendingProject,
+  selectActive,
+  resetActive,
+  projectList,
+  deleteProject,
+} from './storage'
 import {
   FolderOpen,
   CircleHelp,
@@ -13,13 +24,20 @@ import {
   Upload,
 } from 'lucide-react'
 import { project, empty, builtin, resize, months, uid, units, kind, languages } from './model'
+import { isDesignSource } from './design-pack.js'
 import { Icon, Modal, saveBlob } from './ui'
 import Setup from './Setup'
 import Editor from './Editor'
 import Export from './Export'
 import './style.css'
 import './editor.css'
-const draftFor = (p) => ({ w: p.w, h: p.h, unit: p.unit, example: true, custom: p.custom })
+const draftFor = (p) => ({
+  w: p.w,
+  h: p.h,
+  unit: p.unit,
+  example: true,
+  custom: p.custom,
+})
 // Photos are stored once per project even when reused on all twelve cards.
 function packProject(p) {
   const assets = new Map(p.assets.map((a, k) => [a.src, k]))
@@ -54,9 +72,10 @@ function validPage(v) {
       (i) =>
         i &&
         Object.hasOwn(kind, i.type) &&
+        (i.type !== 'collage' || validCollage(i)) &&
         typeof i.name === 'string' &&
         [i.x, i.y, i.w, i.h].every(Number.isFinite) &&
-        (i.src == null || i.src === './fuji.png') &&
+        (i.src == null || i.src === './fuji.png' || (i.type === 'image' && isDesignSource(i.src))) &&
         (i.text == null || typeof i.text === 'string') &&
         ((i.type !== 'month' && i.type !== 'grid') || Object.hasOwn(languages, i.lang)) &&
         (i.type !== 'grid' ||
@@ -108,19 +127,42 @@ function App({ initial, initialTemplates, temporary }) {
     [toast, say] = useState('')
   const importer = useRef(),
     timer = useRef(),
-    history = useRef({ back: [], forward: [] })
+    history = useRef({ back: [], forward: [] }),
+    revisions = useRef(new Map([[initial.id, revisionOf(initial.started ? initial : null)]])),
+    lastSaved = useRef(new Map(initial.started ? [[initial.id, initial]] : [])),
+    conflicts = useRef(new Set()),
+    saveQueue = useRef(Promise.resolve())
   function notify(text) {
     say(text)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => say(''), 3300)
   }
+  function persistProject(snapshot) {
+    const run = async () => {
+      if (conflicts.current.has(snapshot.id)) return 'conflict'
+      if (lastSaved.current.get(snapshot.id) === snapshot) return 'saved'
+      const packed = { ...packProject(snapshot), revision: uid() }
+      const result = await writeProject(packed, revisions.current.get(snapshot.id) ?? null)
+      if (result === 'saved') {
+        revisions.current.set(snapshot.id, packed.revision)
+        lastSaved.current.set(snapshot.id, snapshot)
+      } else if (result === 'conflict') conflicts.current.add(snapshot.id)
+      return result
+    }
+    const next = saveQueue.current.then(run, run)
+    saveQueue.current = next.catch(() => {})
+    return next
+  }
+  const saveLabel = (result) =>
+    result === 'saved' ? '已保存' : result === 'conflict' ? '保存冲突' : '临时编辑'
   useEffect(() => {
     if (!p.started) return
-    state((previous) => (previous === '临时编辑' ? previous : '正在保存…'))
+    if (lastSaved.current.get(p.id) === p) return
+    state((previous) => (['临时编辑', '保存冲突'].includes(previous) ? previous : '正在保存…'))
     let live = true
     const persist = () => {
-      write('project:' + p.id, packProject(p)).then((saved) => {
-        if (live) state(saved ? '已保存' : '临时编辑')
+      persistProject(p).then((result) => {
+        if (live) state(saveLabel(result))
       })
     }
     const id = setTimeout(persist, 300)
@@ -135,7 +177,8 @@ function App({ initial, initialTemplates, temporary }) {
       window.removeEventListener('pagehide', flush)
     }
   }, [p])
-  const unsaved = status === '临时编辑'
+  const conflict = status === '保存冲突'
+  const unsaved = status === '临时编辑' || conflict
   useEffect(() => {
     if (!unsaved || !p.started) return
     function warn(e) {
@@ -180,7 +223,7 @@ function App({ initial, initialTemplates, temporary }) {
     go(i)
   }
   async function files() {
-    if (p.started && !(await write('project:' + p.id, packProject(p)))) state('临时编辑')
+    if (p.started) state(saveLabel(await persistProject(p)))
     try {
       projects((await projectList()).filter(validProject))
     } catch {
@@ -189,7 +232,21 @@ function App({ initial, initialTemplates, temporary }) {
     }
     show('files')
   }
-  function open(x) {
+  function open(x, existing = false, allowConflict = false) {
+    if (
+      conflicts.current.has(p.id) &&
+      !allowConflict &&
+      !confirm('当前窗口有尚未保存的冲突修改。确认离开？建议先备份或另存为副本。')
+    )
+      return
+    const pending = existing && isPendingProject(x.id)
+    if (!pending || !revisions.current.has(x.id))
+      revisions.current.set(x.id, existing && !pending ? revisionOf(x) : null)
+    conflicts.current.delete(x.id)
+    if (existing && !pending) lastSaved.current.set(x.id, x)
+    else lastSaved.current.delete(x.id)
+    state(existing && !pending ? '已保存' : pending || status === '临时编辑' ? '临时编辑' : '正在保存…')
+    if (existing) selectActive(x.id)
     history.current = { back: [], forward: [] }
     put(x)
     setDraft(draftFor(x))
@@ -197,8 +254,24 @@ function App({ initial, initialTemplates, temporary }) {
     show('')
     if (!x.started) resetActive()
   }
+  function saveConflictCopy() {
+    open(
+      {
+        ...p,
+        id: uid(),
+        revision: undefined,
+        time: undefined,
+        name: (p.name || '未命名日历') + '（冲突副本）',
+      },
+      false,
+      true,
+    )
+  }
   function backup() {
-    const data = JSON.stringify({ format: 'DayMark-v1', project: packProject(p) })
+    const data = JSON.stringify({
+      format: 'DayMark-v1',
+      project: packProject(p),
+    })
     saveBlob(new Blob([data], { type: 'application/json' }), 'DayMark_' + p.year + '.daymark.json')
   }
   async function restore(e) {
@@ -224,7 +297,7 @@ function App({ initial, initialTemplates, temporary }) {
     <>
       <header className="top">
         <div className="brand">
-          <img src={window.logoArt || './mark.svg'} />
+          <img src={window.logoArt || './mark-animated.svg'} alt="DayMark" />
           DayMark
         </div>
         <nav>
@@ -252,10 +325,12 @@ function App({ initial, initialTemplates, temporary }) {
             <button
               className="saved temporary"
               onClick={files}
-              title="当前更改无法自动保存，关闭前请备份项目"
+              title={
+                conflict ? '其他窗口已保存更新，请另存为副本' : '当前更改无法自动保存，关闭前请备份项目'
+              }
             >
               <CloudOff size={16} />
-              临时编辑
+              {status}
             </button>
           ) : (
             step !== 0 && (
@@ -276,7 +351,12 @@ function App({ initial, initialTemplates, temporary }) {
       </header>
       {unsaved && p.started && (
         <div className="storage-warning" role="alert">
-          无法自动保存。刷新或关闭页面前，请备份项目。
+          <span>
+            {conflict
+              ? '另一窗口已更新或删除此项目。为保护原项目，本窗口暂停自动保存。'
+              : '无法自动保存。刷新或关闭页面前，请备份项目。'}
+          </span>
+          {conflict && <button onClick={saveConflictCopy}>另存为副本</button>}
           <button onClick={backup}>备份项目</button>
         </div>
       )}
@@ -285,7 +365,13 @@ function App({ initial, initialTemplates, temporary }) {
         <Editor
           key={p.id}
           {...common}
-          {...{ undo, history: history.current, templates, saveTemplates, dialog }}
+          {...{
+            undo,
+            history: history.current,
+            templates,
+            saveTemplates,
+            dialog,
+          }}
         />
       )}
       {step === 2 && <Export {...common} />}
@@ -325,7 +411,7 @@ function App({ initial, initialTemplates, temporary }) {
           </div>
           {list.map((x) => (
             <div className="project" key={x.id}>
-              <button onClick={() => open(unpackProject(x))}>
+              <button onClick={() => open(unpackProject(x), true)}>
                 <b>{x.name || '未命名日历'}</b>
                 <small>
                   {x.year} 年 · {x.w} × {x.h} mm · {new Date(x.time).toLocaleString()}
@@ -358,8 +444,8 @@ function App({ initial, initialTemplates, temporary }) {
           <p>按裁切后的成品尺寸设置宽高，支持 10–1000 mm。示例日历将带入一月，也可以选择空白纸张。</p>
           <h3>02　设计日历</h3>
           <p>
-            单击或拖入组件，双击日期添加纪念日，双击文字直接修改。按住 Shift 多选。中键平移，滚轮缩放，按
-            0 适合画布。将设计套用到其他月份后，月份和网格会自动更新。
+            在组件页先设置内容，再添加到画布中央。素材可直接拖入画布。双击日期添加纪念日，双击文字直接修改。按住
+            Shift 多选。中键平移，滚轮缩放，按 0 适合画布。将设计套用到其他月份后，月份和网格会自动更新。
           </p>
           <p>
             Ctrl + Z 撤销，Ctrl + Shift + Z 重做，Ctrl + C / V 复制粘贴，Ctrl + D 创建副本，Ctrl + G

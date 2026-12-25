@@ -15,10 +15,11 @@ import {
   AlignVerticalJustifyCenter,
   AlignHorizontalJustifyEnd,
   AlignVerticalJustifyEnd,
-  Check,
-  Layers,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react'
 import { Num, Icon, Select, Toggle } from './ui'
+import { GridBackgroundSettings, DayBackgroundSettings } from './GridSettings'
 import { uid, kind, fonts, units, languages, shapes, layout, warnings, empty } from './model'
 const options = (keys) => Object.fromEntries(keys.map((t) => [t, t]))
 function Color({ label, value, set }) {
@@ -46,16 +47,12 @@ function Properties({ ctx }) {
           纸张 · {p.w} × {p.h} mm
         </small>
         <Color label="纸张颜色" value={page.bg} set={(bg) => patchPage({ bg }, 'background')} />
-        <Toggle value={page.done} set={(done) => patchPage({ done })}>
-          标记为已完成
-        </Toggle>
         {warnings(page, p).map((t) => (
           <small key={t}>· {t}</small>
         ))}
-        <p>从左侧拖入组件，或选择下方图层进行编辑。双击日期可添加事件。</p>
         {page.items.length > 0 && (
           <button
-            className="btn"
+            className="btn clear-month"
             onClick={() => {
               if (confirm('清空本月卡片和事件？可用撤销恢复。')) patchPage(empty())
             }}
@@ -181,6 +178,7 @@ function Properties({ ctx }) {
       {type === 'shape' && selectField('shape', '形状', shapes)}
       {grid && (
         <>
+          {!multi && <DayBackgroundSettings grid={i} project={p} page={page} update={patch}/>}
           {!multi && (
             <button className="btn" onClick={() => editDay(i, 1)}>
               单日样式与事件
@@ -231,7 +229,15 @@ function Properties({ ctx }) {
             </>
           )}
           {toggle('filled', '填充日期底色')}
-          {i.filled && color('fill', '日期底色')}
+          {i.filled && color('fill', '统一格子底色')}
+          <GridBackgroundSettings grids={selected} update={patch}/>
+          {toggle('graphPaper', '印刷细网格')}
+          {i.graphPaper && color('graphColor', '细网格颜色')}
+          {toggle('weekendBadge', '周末星形与圆形')}
+          {i.weekendBadge && color('badgeColor', '周末装饰颜色')}
+          {toggle('digitPad', '日期补零')}
+          {toggle('digitOutline', '日期描边')}
+          {i.digitOutline && color('outlineColor', '描边颜色')}
         </>
       )}
       {(grid || type === 'month') && selectField('lang', '语言与地区', languages)}
@@ -240,9 +246,16 @@ function Properties({ ctx }) {
           long: '完整',
           short: '简写',
           upper: '大写',
+          upperShort: '大写简写',
           number: '01 – 12',
         })}
-      {type === 'text' && !multi && (
+      {type === 'year' && selectField('format', '年份格式', { full: '四位年份', twoDigit: '两位年份' })}
+      {type !== 'grid' && text && toggle('fitText', '文字自动适应宽度')}
+      {type === 'collage' && <>
+        {number('size', '字号', pt, 1, 2000, 'pt')}
+        {selectField('align', '水平对齐', { left: '左对齐', center: '居中', right: '右对齐' })}
+      </>}
+      {['text', 'collage'].includes(type) && !multi && (
         <button className="btn" onClick={() => editText(i)}>
           修改文字
         </button>
@@ -250,6 +263,9 @@ function Properties({ ctx }) {
       {grid && i.showWeek && !i.free && (
         <>
           <h4>星期标题</h4>
+          {number('headerRatio', '标题高度占比', 0.01, 0, 40, '%', 1)}
+          {toggle('weekFilled', '星期标题色块')}
+          {i.weekFilled && color('weekFill', '标题背景色')}
           {selectField('weekFormat', '格式', { narrow: '单字', short: '简写', long: '全称' })}
           {selectField('weekFont', '字体', options(fonts))}
           {number('weekSize', '字号', pt, 1, 500, 'pt')}
@@ -272,7 +288,7 @@ function Properties({ ctx }) {
             : number('spacing', '字距')}
         </>
       )}
-      {selected.every((o) => !['image', 'sticker'].includes(o.type)) && color('color', '颜色')}
+      {selected.every((o) => !['image', 'sticker', 'collage'].includes(o.type)) && color('color', '颜色')}
       {grid && (
         <>
           {selectField('weekendMode', '周末强调', {
@@ -288,6 +304,7 @@ function Properties({ ctx }) {
 }
 export default function Inspector({ ctx }) {
   const { p, page, selected, sel, select, choose, patchPage, patch, duplicate, remove, group } = ctx
+  const [collapsed, setCollapsed] = useState(false)
   const [height, resize] = useState(36),
     box = useRef()
   function sort(a, b) {
@@ -299,7 +316,7 @@ export default function Inspector({ ctx }) {
     patchPage({ items })
   }
   return (
-    <aside className="inspector" ref={box}>
+    <aside className={collapsed ? 'inspector collapsed' : 'inspector'} ref={box} aria-label="属性和图层">
       <div className="inshead">
         <h3>
           {selected.length > 1
@@ -308,8 +325,9 @@ export default function Inspector({ ctx }) {
               ? kind[selected[0].type] + '属性'
               : '页面设置'}
         </h3>
-        {selected.length > 0 && (
-          <div className="row">
+        <div className="row">
+          {selected.length > 0 && !collapsed && (
+            <>
             {selected.length > 1 && (
               <Icon title="组合" onClick={() => group()}>
                 <Group size={16} />
@@ -326,8 +344,16 @@ export default function Inspector({ ctx }) {
             <Icon title="删除组件" onClick={remove}>
               <Trash2 size={16} />
             </Icon>
-          </div>
-        )}
+            </>
+          )}
+          <Icon
+            title={collapsed ? '展开属性和图层' : '收起属性和图层'}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed(value => !value)}
+          >
+            {collapsed ? <PanelRightOpen size={18} /> : <PanelRightClose size={18} />}
+          </Icon>
+        </div>
       </div>
       <div className="scroll properties" key={p.m + sel.join()}>
         <Properties ctx={ctx} />

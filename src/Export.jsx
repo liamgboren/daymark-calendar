@@ -11,19 +11,22 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { months, warnings } from './model'
-import { Toggle, saveBlob } from './ui'
+import { Toggle, saveBlob, Modal } from './ui'
 import { Paper } from './Art'
 export default function Export({ p, change, nav, notify }) {
   const [result, save] = useState(null),
-    [progress, status] = useState('')
+    [progress, status] = useState(''),
+    [confirmEmpty, askEmpty] = useState(false)
   const { chosen } = p,
     checks = p.pages.map((v) => warnings(v, p)),
-    count = chosen.reduce((n, m) => n + checks[m].length, 0)
+    count = chosen.reduce((n, m) => n + checks[m].length, 0),
+    unfinished = chosen.filter((m) => checks[m].includes('尚未设计'))
   function edit(part) {
     save(null)
     change(part, 'skip')
   }
   async function generate() {
+    askEmpty(false)
     status('正在准备文件…')
     try {
       const { printProject } = await import('./print')
@@ -66,7 +69,11 @@ export default function Export({ p, change, nav, notify }) {
                   <div className="row">
                     <Toggle
                       value={active}
-                      set={(v) => edit({ chosen: v ? [...chosen, m] : chosen.filter((n) => n !== m) })}
+                      set={(v) =>
+                        edit({
+                          chosen: v ? [...chosen, m] : chosen.filter((n) => n !== m),
+                        })
+                      }
                     >
                       {m + 1} 月
                     </Toggle>
@@ -124,7 +131,15 @@ export default function Export({ p, change, nav, notify }) {
             {count ? <TriangleAlert /> : <Check />}
             {count ? '所选卡片有 ' + count + ' 项提醒' : '没有发现问题'}
           </div>
-          <p>点击卡片可返回对应月份编辑。提醒不会阻止导出。</p>
+          <p>点击卡片可返回对应月份编辑。未设计月份需要确认后才能导出。</p>
+          {unfinished.length > 0 && (
+            <button
+              className="btn"
+              onClick={() => edit({ chosen: chosen.filter((m) => !unfinished.includes(m)) })}
+            >
+              取消选择未设计月份（{unfinished.length}）
+            </button>
+          )}
           <hr />
           <h3>压缩包内容</h3>
           <p>
@@ -132,7 +147,11 @@ export default function Export({ p, change, nav, notify }) {
             <br />1 份合并 PDF · 打印说明
           </p>
           {!result ? (
-            <button className="primary" disabled={!chosen.length || !!progress} onClick={generate}>
+            <button
+              className="primary"
+              disabled={!chosen.length || !!progress}
+              onClick={() => (unfinished.length ? askEmpty(true) : generate())}
+            >
               <FileArchive />
               {progress || '生成导出文件'}
             </button>
@@ -150,6 +169,36 @@ export default function Export({ p, change, nav, notify }) {
           )}
         </aside>
       </div>
+      {confirmEmpty && (
+        <Modal
+          title="确认导出未设计月份"
+          close={() => askEmpty(false)}
+          footer={
+            <>
+              <button
+                className="btn"
+                onClick={() => {
+                  edit({
+                    chosen: chosen.filter((m) => !unfinished.includes(m)),
+                  })
+                  askEmpty(false)
+                }}
+              >
+                仅保留已设计月份
+              </button>
+              <button className="primary" onClick={generate}>
+                仍然导出
+              </button>
+            </>
+          }
+        >
+          <p>
+            所选的 {unfinished.length} 张卡片尚未设计：
+            {unfinished.map((m) => m + 1 + ' 月').join('、')}
+            。继续会生成空白卡片，请确认。
+          </p>
+        </Modal>
+      )}
       {progress && (
         <div className="shade">
           <div className="loading">{progress}</div>

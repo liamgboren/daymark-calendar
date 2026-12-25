@@ -1,5 +1,7 @@
 import React from 'react'
+import { CollageArt } from './Collage.jsx'
 import { layout } from './model'
+import { resolveDesignSource } from './design-pack.js'
 const anchor = { left: 'start', right: 'end', center: 'middle' }
 export function Glyph({ shape, w, h, ...props }) {
   if (shape === 'circle') return <ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} {...props} />
@@ -21,33 +23,116 @@ export function Glyph({ shape, w, h, ...props }) {
     )
   return <rect width={w} height={h} rx={shape === 'round' ? Math.min(w, h) * 0.2 : 0} {...props} />
 }
+function GridBackdrop({ grid, header }) {
+  const paintId = React.useId()
+  const top = grid.fullBackdrop ? 0 : header
+  const rect = { y: top, width: grid.w, height: grid.h - top, rx: 0.6 }
+  const accent = grid.accentColor || '#c2cfdc'
+  return (
+    <g>
+      <rect {...rect} fill={grid.gridBackground} />
+      {grid.gridFinish === 'gradient' && <>
+        <defs><linearGradient id={paintId} x2="100%" y2="100%">
+          <stop stopColor={grid.gridBackground}/><stop offset="1" stopColor={accent}/>
+        </linearGradient></defs>
+        <rect {...rect} fill={`url(#${paintId})`}/>
+      </>}
+      {grid.gridFinish === 'dots' && <>
+        <defs><pattern id={paintId} patternUnits="userSpaceOnUse" width="4" height="4">
+          <circle cx="2" cy="2" r=".4" fill={accent}/>
+        </pattern></defs>
+        <rect {...rect} fill={`url(#${paintId})`}/>
+      </>}
+    </g>
+  )
+}
 function Grid({ i, year, m, events, onDay }) {
-  const { count, offset, cols, cw, ch, header } = layout(i, year, m)
+  const { count, offset, cols, cw, ch, header, rows } = layout(i, year, m)
   const gx = Math.min(i.gapX, cw * 0.95),
     gy = Math.min(i.gapY, ch * 0.95)
   const week = new Intl.DateTimeFormat(i.lang, { weekday: i.weekFormat })
-  const accent = (day) =>
-    i.weekendMode !== 'off' && (day === 0 || (i.weekendMode === 'both' && day === 6))
+  const accent = (day) => i.weekendMode !== 'off' && (day === 0 || (i.weekendMode === 'both' && day === 6))
   return (
     <g textAnchor="middle">
+      {i.gridBackdrop && <GridBackdrop grid={i} header={header} />}
+      {i.graphPaper && (
+        <g stroke={i.graphColor} fill="none" pointerEvents="none">
+          {Array.from({ length: cols * 4 - 1 }, (_, j) => (
+            <line
+              key={'v' + j}
+              x1={((j + 1) * cw) / 4}
+              y1={header}
+              x2={((j + 1) * cw) / 4}
+              y2={i.h}
+              strokeWidth={0.09}
+              opacity={0.28}
+            />
+          ))}
+          {Array.from({ length: rows * 4 - 1 }, (_, j) => (
+            <line
+              key={'h' + j}
+              x1={0}
+              y1={header + ((j + 1) * ch) / 4}
+              x2={i.w}
+              y2={header + ((j + 1) * ch) / 4}
+              strokeWidth={0.09}
+              opacity={0.28}
+            />
+          ))}
+          {Array.from({ length: cols + 1 }, (_, j) => (
+            <line
+              key={'major-v' + j}
+              x1={j * cw}
+              y1={header}
+              x2={j * cw}
+              y2={i.h}
+              strokeWidth={0.25}
+              strokeDasharray="1.4 .9"
+              opacity={0.65}
+            />
+          ))}
+          {Array.from({ length: rows + 1 }, (_, j) => (
+            <line
+              key={'major-h' + j}
+              x1={0}
+              y1={header + j * ch}
+              x2={i.w}
+              y2={header + j * ch}
+              strokeWidth={0.34}
+              opacity={0.65}
+            />
+          ))}
+        </g>
+      )}
       {header > 0 &&
         Array.from({ length: 7 }, (_, k) => {
           const day = (i.start + k) % 7
           return (
-            <text
-              key={k}
-              x={cw * (k + 0.5)}
-              y={header / 2 + i.weekSize * 0.35 + (i.weekOffset || 0)}
-              fontSize={Math.min(
-                i.weekSize,
-                (cw * 1.52) / Math.max(1, week.format(new Date(2023, 0, day + 1)).length),
+            <g key={k}>
+              {i.weekFilled && (
+                <rect
+                  x={cw * k + 0.3}
+                  y={0}
+                  width={Math.max(0.1, cw - 0.6)}
+                  height={Math.max(0.1, header - 1)}
+                  rx={0.6}
+                  fill={i.weekFill}
+                />
               )}
-              fontFamily={i.weekFont}
-              fontWeight="bold"
-              fill={accent(day) ? i.weekend : i.weekColor}
-            >
-              {week.format(new Date(2023, 0, day + 1)).toUpperCase()}
-            </text>
+              <text
+                x={cw * (k + 0.5)}
+                y={header / 2 + i.weekSize * 0.35 + (i.weekOffset || 0)}
+                fontSize={Math.min(
+                  i.weekSize,
+                  (cw * 1.52) / Math.max(1, week.format(new Date(2023, 0, day + 1)).length),
+                )}
+                fontFamily={i.weekFont}
+                fontWeight="bold"
+                fill={!i.weekFilled && accent(day) ? i.weekend : i.weekColor}
+              >
+                {week.format(new Date(2023, 0, day + 1)).toUpperCase()}
+              </text>
+            </g>
           )
         })}
       {Array.from({ length: count }, (_, k) => {
@@ -73,9 +158,7 @@ function Grid({ i, year, m, events, onDay }) {
         return (
           <g
             key={d}
-            transform={
-              'translate(' + (idx % cols) * cw + ' ' + (header + Math.floor(idx / cols) * ch) + ')'
-            }
+            transform={'translate(' + (idx % cols) * cw + ' ' + (header + Math.floor(idx / cols) * ch) + ')'}
             onDoubleClick={
               onDay
                 ? (e) => {
@@ -98,16 +181,39 @@ function Grid({ i, year, m, events, onDay }) {
                 }
               />
             </g>
+            {i.weekendBadge && (day === 0 || day === 6) && (
+              <g
+                transform={
+                  'translate(' +
+                  (cw / 2 - Math.min(cw, ch) * 0.34) +
+                  ' ' +
+                  (ch / 2 - Math.min(cw, ch) * 0.34) +
+                  ')'
+                }
+                opacity={0.25}
+              >
+                <Glyph
+                  shape={day === 0 ? 'star' : 'circle'}
+                  w={Math.min(cw, ch) * 0.68}
+                  h={Math.min(cw, ch) * 0.68}
+                  fill={i.badgeColor}
+                />
+              </g>
+            )}
             <text
+              data-day={d}
               x={x}
               y={label ? ch * 0.5 + fontSize * 0.08 : y}
               textAnchor={anchor[i.align]}
               fontFamily={st.font || i.font}
               fontWeight={(st.bold ?? i.bold) ? 700 : 400}
-              fill={st.color || (accent(day) ? i.weekend : i.color)}
+              fill={st.color || (i.digitOutline ? i.gridBackground : accent(day) ? i.weekend : i.color)}
+              stroke={i.digitOutline ? st.color || i.outlineColor : undefined}
+              strokeWidth={i.digitOutline ? Math.max(0.12, fontSize * 0.075) : undefined}
+              paintOrder={i.digitOutline ? 'stroke fill' : undefined}
               fontSize={fontSize}
             >
-              {d}
+              {i.digitPad ? String(d).padStart(2, '0') : d}
             </text>
             {event?.style === 'dot' && (
               <circle cx={cw / 2} cy={ch * 0.91} r={Math.min(ch, cw) * 0.066} fill={event.color} />
@@ -130,21 +236,22 @@ function Grid({ i, year, m, events, onDay }) {
   )
 }
 export function content(i, year, m) {
-  if (i.type === 'year') return String(year)
+  if (i.type === 'year') return i.format === 'twoDigit' ? String(year).slice(-2) : String(year)
   if (i.type !== 'month') return i.text || ''
   if (i.format === 'number') return String(m + 1).padStart(2, '0')
   const text = new Intl.DateTimeFormat(i.lang, {
-    month: i.format === 'short' ? 'short' : 'long',
+    month: ['short', 'upperShort'].includes(i.format) ? 'short' : 'long',
   }).format(new Date(year, m, 1))
-  return i.format === 'upper' ? text.toUpperCase() : text
+  return ['upper', 'upperShort'].includes(i.format) ? text.toUpperCase() : text
 }
 function Element({ i, year, m, events, onDay }) {
   const { type, w, h } = i
   if (type === 'grid') return <Grid {...{ i, year, m, events, onDay }} />
+  if (type === 'collage') return <CollageArt item={i}/>
   if (type === 'image')
     return i.src ? (
       <image
-        href={i.src === './fuji.png' && window.fujiArt ? window.fujiArt : i.src}
+        href={i.src === './fuji.png' && window.fujiArt ? window.fujiArt : resolveDesignSource(i.src)}
         width={w}
         height={h}
         preserveAspectRatio={i.fit}
@@ -158,9 +265,17 @@ function Element({ i, year, m, events, onDay }) {
       </g>
     )
   if (type === 'shape') return <Glyph shape={i.shape} w={w} h={h} fill={i.color} />
-  const sticker = type === 'sticker',
-    size = sticker ? Math.min(w, h) * 0.85 : i.size
+  const sticker = type === 'sticker'
   const lines = content(i, year, m).split('\n')
+  const wanted = sticker ? Math.min(w, h) * 0.85 : i.size
+  const longest = Math.max(1, ...lines.map((line) => Array.from(line).length))
+  const size = i.fitText
+    ? Math.min(
+        wanted,
+        h * 0.82,
+        w / (longest * 0.65 + (Math.max(0, longest - 1) * (i.spacing || 0)) / Math.max(wanted, 0.1)),
+      )
+    : wanted
   return (
     <g>
       {lines.map((t, k) => (

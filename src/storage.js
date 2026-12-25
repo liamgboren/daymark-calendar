@@ -1,4 +1,4 @@
-import { get, set, entries, del, setMany } from 'idb-keyval'
+import { get, set, entries, del, setMany, update } from 'idb-keyval'
 
 const prefix = 'daymark:'
 const active = 'daymark-id'
@@ -104,6 +104,48 @@ export async function write(key, value) {
     return false
   }
 }
+
+export const revisionOf = (value) => (value ? (value.revision ?? value.time ?? 'legacy') : null)
+
+// Compare the revision inside the IndexedDB write transaction to prevent
+// stale editors overwriting another window's work, including deletions.
+export async function writeProject(value, expected) {
+  const key = 'project:' + value.id
+  pending.set(key, value)
+  if (!backend) return 'temporary'
+  const conflict = new Error('DayMark save conflict')
+  const compare = (current) => {
+    if (revisionOf(current) !== expected) throw conflict
+    return value
+  }
+  try {
+    if (backend.set === set) {
+      await bounded(() => update(key, compare))
+    } else {
+      const save = () => backend.set(key, compare(backend.get(key)))
+      if (navigator.locks?.request) await bounded(() => navigator.locks.request('DayMark:' + key, save))
+      else save()
+    }
+  } catch (error) {
+    if (error === conflict) {
+      if (pending.get(key) === value) pending.delete(key)
+      return 'conflict'
+    }
+    console.warn('DayMark 无法保存', key, error)
+    return 'temporary'
+  }
+  if (pending.get(key) === value) pending.delete(key)
+  try {
+    await bounded(() => backend.set(active, value.id))
+  } catch (error) {
+    console.warn('DayMark 无法记录当前项目', error)
+  }
+  return 'saved'
+}
+
+export const isPendingProject = (id) => pending.has('project:' + id)
+
+export const selectActive = (id) => write(active, id)
 
 export function resetActive() {
   // null distinguishes a new project from a missing legacy pointer.

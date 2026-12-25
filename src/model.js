@@ -1,3 +1,7 @@
+import { designPresets, isDesignSource } from './design-pack.js'
+import { pickVariants, validCollage } from './collage.js'
+import { designLayout } from './design-layout.js'
+
 export const units = { mm: 1, cm: 10, in: 25.4 }
 export const presets = [
   ['A4', 210, 297, '海报日历'],
@@ -34,6 +38,7 @@ export const kind = {
   year: '年份',
   grid: '日期网格',
   text: '文字',
+  collage: '拼贴字母',
   shape: '几何图形',
   image: '照片',
   sticker: '贴纸',
@@ -83,14 +88,16 @@ export function make(type, p, options = {}) {
     color: '#222321',
     size: s * 0.06,
     align: 'center',
+    fitText: false,
     lang: 'zh-CN',
     w: s * 0.6,
     h: s * 0.14,
   }
   const config = {
     month: { format: 'long', bold: true, size: s * 0.09 },
-    year: {},
+    year: { format: 'full' },
     text: { text: '双击编辑文字' },
+    collage: { text: 'DayMark', variants: '', size: s * 0.12 },
     grid: {
       w: w * 0.85,
       h: Math.min(h * 0.56, w * 0.68),
@@ -109,6 +116,21 @@ export function make(type, p, options = {}) {
       weekOffset: 0,
       weekColor: '#666764',
       weekFormat: 'narrow',
+      headerRatio: 0,
+      weekFilled: false,
+      weekFill: '#49763f',
+      gridBackdrop: false,
+      gridBackground: '#fff9ee',
+      gridFinish: 'solid',
+      fullBackdrop: false,
+      accentColor: '#c2cfdc',
+      graphPaper: false,
+      graphColor: '#e15a9a',
+      digitOutline: false,
+      outlineColor: '#bc4034',
+      digitPad: false,
+      weekendBadge: false,
+      badgeColor: '#e15a9a',
       weekend: '#e45433',
       weekendMode: 'sun',
       gapX: 0.7,
@@ -122,10 +144,20 @@ export function make(type, p, options = {}) {
     sticker: { w: s * 0.19, h: s * 0.19, text: '🌻' },
   }
   const item = { ...base, ...config[type], ...options }
+  if (type === 'collage' && !validCollage(item)) item.variants = pickVariants(item.text)
   return { x: (w - item.w) / 2, y: (h - item.h) / 2, ...item }
 }
-export const templateNames = ['山与湖', '简白月历', '假日海报', '照片手记', '薄荷方格', '暮色星辰']
+export const templateNames = [
+  '山与湖',
+  '简白月历',
+  '假日海报',
+  '照片手记',
+  '薄荷方格',
+  '暮色星辰',
+  ...designPresets.map((t) => t.name),
+]
 export function builtin(p, index = 0) {
+  if (index >= 6) return designLayout(p, index - 6, make)
   const { w, h } = p,
     land = w > h * 1.06,
     photo = [0, 3].includes(index)
@@ -144,9 +176,7 @@ export function builtin(p, index = 0) {
       inset,
       (land ? 0.48 : 1) - 2 * inset,
       (land ? 1 : 0.475) - inset * (land ? 2 : 1),
-      index === 0
-        ? { src: './fuji.png', name: '山与湖', natural: 1536, nh: 1024 }
-        : { name: '替换照片' },
+      index === 0 ? { src: './fuji.png', name: '山与湖', natural: 1536, nh: 1024 } : { name: '替换照片' },
     )
   }
   const a = 1 - left,
@@ -212,17 +242,7 @@ export function resize(page, from, to, scale = true) {
   const k = scale ? Math.min(to.w / from.w, to.h / from.h) : 1
   const items = page.items.map((it) => {
     const val = { ...it, x: (it.x - from.w / 2) * k + to.w / 2, y: (it.y - from.h / 2) * k + to.h / 2 }
-    for (const key of [
-      'w',
-      'h',
-      'size',
-      'spacing',
-      'weekOffset',
-      'weekSize',
-      'gapX',
-      'gapY',
-      'lineWidth',
-    ])
+    for (const key of ['w', 'h', 'size', 'spacing', 'weekOffset', 'weekSize', 'gapX', 'gapY', 'lineWidth'])
       if (it[key]) val[key] = it[key] * k
     if (it.days)
       val.days = Object.fromEntries(
@@ -240,7 +260,12 @@ export function layout(it, year, m) {
     offset = it.free ? 0 : (new Date(year, m, 1).getDay() - it.start + 7) % 7
   const cols = it.free ? it.cols : 7,
     rows = Math.max(it.free ? 1 : it.rows, Math.ceil((offset + count) / cols))
-  const header = it.showWeek && !it.free ? it.h / (rows + 1) : 0
+  const header =
+    it.showWeek && !it.free
+      ? it.headerRatio > 0
+        ? it.h * Math.min(0.4, it.headerRatio)
+        : it.h / (rows + 1)
+      : 0
   return { count, offset, cols, rows, header, cw: it.w / cols, ch: (it.h - header) / rows }
 }
 export function warnings(page, p) {
@@ -255,10 +280,11 @@ export function warnings(page, p) {
       my = (i.h - i.h * cos - i.w * sin) / 2
     const gap = Math.min(i.x + mx, i.y + my, p.w - i.x - i.w + mx, p.h - i.y - i.h + my)
     if (gap < -0.001) list.add('组件越界')
-    if (gap < 5 && ['text', 'grid', 'year', 'month'].includes(i.type)) list.add('文字靠近裁切线')
+    if (gap < 5 && ['text', 'collage', 'grid', 'year', 'month'].includes(i.type)) list.add('文字靠近裁切线')
     if (i.type === 'image') {
       if (!i.src) list.add('缺少照片')
-      else if (Math.min(i.natural / i.w, i.nh / i.h) * 25.4 < 200) list.add('照片清晰度偏低')
+      else if (!isDesignSource(i.src) && Math.min(i.natural / i.w, i.nh / i.h) * 25.4 < 200)
+        list.add('照片清晰度偏低')
     }
   }
   return [...list]

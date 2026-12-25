@@ -17,6 +17,8 @@ import {
 import { Icon, Modal, Num, Toggle, Select, readImage } from './ui'
 import { months, make, uid, empty, kind, freshItems, warnings, layout, resize } from './model'
 import { Paper } from './Art'
+import { CollageInput } from './Collage.jsx'
+import { isDesignSource } from './design-pack.js'
 import Stage from './Stage'
 import Library from './Library'
 import Inspector from './Inspector'
@@ -73,7 +75,7 @@ export default function Editor({
     select([])
     fit((k) => k + 1)
   }
-  function add(type, props = {}, xy) {
+  function add(type, props = {}, xy, openTextEditor = true) {
     const item = make(type, p, props)
     if (xy) {
       item.x = xy[0] - item.w / 2
@@ -81,7 +83,7 @@ export default function Editor({
     }
     patchPage({ items: [...page.items, item] })
     select([item.id])
-    if (type === 'text') editText(item)
+    if (['text', 'collage'].includes(type) && openTextEditor) editText(item)
   }
   function slotAt(xy) {
     if (!xy) return null
@@ -126,7 +128,7 @@ export default function Editor({
     target.current = i.id
     file.current.click()
   }
-  function drop(data, xy) {
+  function drop(data, xy, openTextEditor = true) {
     if (data.asset !== undefined) {
       const slot = slotAt(xy)
       if (slot) {
@@ -137,7 +139,7 @@ export default function Editor({
       const item = assetItem(p.assets[data.asset], xy)
       patchPage({ items: [...page.items, item] })
       select([item.id])
-    } else add(data.type, data.props, xy)
+    } else add(data.type, data.props, xy, openTextEditor)
   }
   function duplicate(items = selected) {
     const added = freshItems(items).map((i) => ({ ...i, x: i.x + 4, y: i.y + 4, locked: false }))
@@ -173,7 +175,8 @@ export default function Editor({
       const { src, natural, nh, days, ...rest } = i
       return {
         ...rest,
-        name: src ? '照片占位' : i.name,
+        ...(isDesignSource(src) ? { src, natural, nh } : {}),
+        name: src && !isDesignSource(src) ? '照片占位' : i.name,
         locked: false,
         days: i.type === 'grid' ? {} : undefined,
       }
@@ -370,7 +373,7 @@ export default function Editor({
       )}
       {modal === 'text' && edit && (
         <Modal
-          title="编辑文字"
+          title={edit.type === 'collage' ? '编辑拼贴字母' : '编辑文字'}
           close={close}
           footer={
             <button className="primary" onClick={close}>
@@ -378,7 +381,9 @@ export default function Editor({
             </button>
           }
         >
-          <textarea
+          {edit.type === 'collage' ? <CollageInput key={edit.id} item={edit}
+            update={values => patch(values, edit.id, [edit.id])} autoFocus onFocus={e => e.target.select()}
+            onKeyDown={e => { if (e.ctrlKey && e.key === 'Enter') close() }}/> : <textarea
             rows="5"
             autoFocus
             onFocus={(e) => e.target.select()}
@@ -387,7 +392,7 @@ export default function Editor({
             onKeyDown={(e) => {
               if (e.ctrlKey && e.key === 'Enter') close()
             }}
-          />
+          />}
         </Modal>
       )}
       {modal === 'day' && edit && <Day {...{ ctx, day, setDay, edit }} />}
@@ -467,7 +472,7 @@ function Day({ ctx, day, setDay, edit }) {
           底色
           <input
             type="color"
-            value={st.bg || page.bg}
+            value={st.bg && st.bg !== 'none' ? st.bg : (event?.style === 'fill' ? event.color : edit.filled ? edit.fill : page.bg)}
             onChange={(e) => setStyle({ bg: e.target.value })}
           />
         </div>

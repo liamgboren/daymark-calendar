@@ -50,6 +50,7 @@ try {
       await page.locator('.stage image').nth(1).waitFor()
       assert.equal(await page.locator('.saved').innerText(), '临时编辑')
       await click('我的项目')
+      await page.locator('.project').nth(1).waitFor()
       assert.equal(await page.locator('.project').count(), 2)
       await page.keyboard.press('Escape')
     } else {

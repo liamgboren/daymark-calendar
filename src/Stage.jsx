@@ -184,7 +184,7 @@ export default function Stage({ ctx }) {
     onPointerDown: (e) => start(e, i),
     onDoubleClick: () => {
       if (i.type === 'image') ctx.replace(i)
-      else if (!i.locked && i.type === 'text') editText(i)
+      else if (!i.locked && ['text', 'collage'].includes(i.type)) editText(i)
     },
     style: { cursor: i.locked ? 'default' : 'move' },
   })

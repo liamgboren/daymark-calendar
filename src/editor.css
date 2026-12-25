@@ -246,6 +246,233 @@
   height: 76px;
   font-size: 12px;
 }
+.component-list {
+  padding: 1px 13px 14px 0;
+}
+.component-group {
+  border-bottom: 1px solid #ececea;
+  padding: 3px 0 10px;
+  margin-bottom: 5px;
+}
+.component-group-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 5px;
+  border-radius: 8px;
+  gap: 9px;
+  font-size: 14px;
+}
+.component-group-toggle:hover {
+  background: #f4f4f2;
+}
+.component-group-toggle svg:first-child {
+  color: #6b6d68;
+}
+.component-group-toggle svg:last-child {
+  margin-left: auto;
+  transition: transform .16s ease;
+}
+.component-group-toggle svg.expanded {
+  transform: rotate(180deg);
+}
+.component-group .tiles {
+  padding-top: 3px;
+}
+.component-help {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.75;
+  padding: 5px 2px;
+}
+.component-config {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: -1px 12px 0 -1px;
+}
+.component-config-head {
+  flex: none;
+  gap: 9px;
+  padding: 3px 0 10px;
+}
+.component-config-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.component-config-head small,
+.component-config-scroll small,
+.setup-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.component-config-scroll {
+  padding: 0 3px 12px 0;
+}
+.component-live-preview {
+  height: clamp(126px, 18vh, 176px);
+  min-height: 115px;
+  margin: 2px 0 13px;
+  padding: 8px;
+  background: #eff0ed;
+}
+.component-live-preview .paper {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #1719121a);
+}
+.component-config-scroll h4,
+.setup-field {
+  display: block;
+  margin: 12px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.grid-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.grid-presets button {
+  min-height: 58px;
+  justify-content: flex-start;
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 9px;
+  gap: 3px 8px;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  grid-template-rows: auto auto;
+  text-align: left;
+}
+.grid-presets button > svg {
+  grid-row: 1 / 3;
+  color: #666862;
+}
+.grid-presets button > b {
+  font-size: 12px;
+}
+.grid-presets button > small {
+  font-size: 10px;
+}
+.grid-presets button:hover {
+  border-color: #9c9d98;
+  background: #f7f7f5;
+}
+.grid-presets button.chosen {
+  border-color: #252623;
+  background: #f5f5f2;
+  box-shadow: inset 0 0 0 .6px #252623;
+}
+.setup-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.single-day-background {
+  border-block: 1px solid var(--line);
+  padding: 9px 0;
+}
+.single-day-background summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.setup-control .num,
+.setup-control .select,
+.setup-control .select select {
+  width: 100%;
+}
+.component-config-scroll textarea {
+  min-height: 72px;
+  width: 100%;
+  padding: 10px;
+}
+.tiles .collage-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.collage-input {
+  position: relative;
+  height: 116px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffdf7;
+  overflow: hidden;
+}
+.collage-input:focus-within { outline: 2px solid #747d6a; }
+.collage-input textarea,
+.collage-input .collage-mirror {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+  font: 36px/1.3 Consolas, monospace;
+  font-variant-ligatures: none;
+  letter-spacing: 1px;
+  white-space: pre;
+  tab-size: 4;
+}
+.collage-input textarea {
+  resize: none;
+  overflow: auto;
+  color: transparent;
+  caret-color: #282921;
+  background: transparent;
+}
+.collage-input textarea::selection { background: #387d8d44; color: transparent; }
+.collage-input .collage-mirror { overflow: hidden; pointer-events: none; }
+.collage-mirror span { position: relative; color: transparent; }
+.collage-mirror img {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1em;
+  transform: translateY(-50%);
+  object-fit: contain;
+}
+.setup-color {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 12px;
+  border-bottom: 1px solid #eee;
+}
+.component-config-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 0 10px;
+  background: white;
+  border-top: 1px solid var(--line);
+}
+.component-config-actions .btn {
+  flex: none;
+  width: 100%;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.component-config-actions .primary {
+  flex: none;
+  width: 100%;
+  padding: 0 8px;
+  font-size: 12px;
+}
 .assets button {
   overflow: hidden;
 }
@@ -352,6 +579,26 @@ textarea {
 .inspector {
   width: clamp(262px, 20vw, 324px);
   flex: none;
+}
+.inspector.collapsed {
+  width: 42px;
+  flex: none;
+  align-self: stretch;
+  height: auto;
+}
+.inspector.collapsed > :not(.inshead),
+.inspector.collapsed > .inshead > h3 {
+  display: none;
+}
+.inspector.collapsed > .inshead {
+  justify-content: center;
+  padding: 0;
+}
+.properties .btn.clear-month {
+  align-self: flex-start;
+  width: 96px;
+  max-width: 100%;
+  height: 31px;
 }
 .inshead {
   height: 46px;
@@ -596,3 +843,88 @@ input[type='color'] {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+@media (max-width: 980px) {
+  .editor {
+    height: auto;
+    min-height: 0;
+    --side: 137px;
+  }
+  .editbar {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .editbar .spacer {
+    display: none;
+  }
+  .editbar .projectName {
+    flex: 1 1 130px;
+  }
+  .editbar > button,
+  .editbar > .row,
+  .editbar > .num {
+    flex: none;
+  }
+  .workspace {
+    flex: none;
+    min-height: 480px;
+  }
+  .library {
+    min-width: 0;
+  }
+  .shelf {
+    min-width: 0;
+    padding-left: 8px;
+  }
+  .inspector {
+    width: 220px;
+  }
+  .timeline {
+    overflow-x: auto;
+  }
+  .timeline button {
+    flex: 0 0 70px;
+  }
+  .outlayout {
+    grid-template-columns: 1fr;
+  }
+  .outlayout aside {
+    position: static;
+  }
+  .outgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .editor {
+    --side: 150px;
+  }
+  .workspace {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+  .work {
+    order: -1;
+    flex: 0 0 100%;
+    height: 440px;
+  }
+  .library,
+  .inspector {
+    flex: 1 1 220px;
+    width: auto;
+    min-width: 0;
+    height: 350px;
+  }
+  .paperbar {
+    flex-wrap: wrap;
+  }
+  .outgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .outlayout .panel {
+    padding: 14px;
+  }
+}
+
+/* Original vector decoration previews use the full image, not a crop. */
+.design-assets img { object-fit: contain; background: #f7f3eb; }

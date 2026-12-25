@@ -20,6 +20,8 @@
     "offline": "node standalone.mjs",
     "test": "node --test tests/calendar.test.js",
     "test:browser": "node tests/browser.mjs",
-    "test:storage": "node tests/storage.mjs"
+    "test:storage": "node tests/storage.mjs",
+    "test:regression": "node tests/regression.mjs",
+    "test:design": "node tests/design-presets.mjs"
   }
 }
