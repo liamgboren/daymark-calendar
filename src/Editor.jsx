@@ -23,6 +23,8 @@ import Stage from './Stage'
 import Library from './Library'
 import Inspector from './Inspector'
 import Repeat from './Repeat'
+import Cutout from './cutout/Cutout'
+import { cutoutSession, photoProps, replaceCutout, saveCutout } from './cutout/project'
 export default function Editor({
   p,
   change,
@@ -33,8 +35,29 @@ export default function Editor({
   templates,
   saveTemplates,
   dialog,
+  screenScale,
 }) {
   const page = p.pages[p.m]
+  const [session, setSession] = useState(null)
+  function cutout(photo, target) {
+    setSession(cutoutSession(p.assets, photo, target))
+    open('cutout')
+  }
+  function finishCutout(result, saveOnly) {
+    const { photo, target, edit } = session
+    const { asset, assets } = saveCutout(p.assets, photo, result)
+    if (saveOnly) change({ assets })
+    else {
+      const item = target ? replaceCutout(target, asset, edit?.crop) : assetItem(asset)
+      const items = target
+        ? page.items.map(i => i.id === target.id ? item : i)
+        : [...page.items, item]
+      change({ assets, pages: p.pages.map((v,m) => m === p.m ? { ...v, items, done: false } : v) })
+      select([item.id])
+    }
+    close()
+    notify(saveOnly ? '已保存到「我的素材」' : '抠图已应用，原图和抠图均可在素材中找到')
+  }
   const [sel, select] = useState([]),
     [modal, open] = useState(''),
     [fitKey, fit] = useState(0),
@@ -42,7 +65,9 @@ export default function Editor({
     [day, setDay] = useState(1)
   const file = useRef(),
     target = useRef(),
-    clip = useRef([])
+    clip = useRef([]),
+    clipToken = useRef(''),
+    pastePoint = useRef(null)
   const selected = page.items.filter((i) => sel.includes(i.id)),
     edit = page.items.find((i) => i.id === editId)
   function patchPage(part, key) {
@@ -73,7 +98,7 @@ export default function Editor({
   function goMonth(m) {
     change({ m }, 'skip')
     select([])
-    fit((k) => k + 1)
+    if (!screenScale) fit((k) => k + 1)
   }
   function add(type, props = {}, xy, openTextEditor = true) {
     const item = make(type, p, props)
@@ -104,7 +129,7 @@ export default function Editor({
     const w = Math.min(p.w * 0.7, (p.h * 0.72 * a.natural) / a.nh),
       h = (w * a.nh) / a.natural
     const [x, y] = xy || [p.w / 2, p.h / 2]
-    return make('image', p, { ...a, w, h, x: x - w / 2 + k * 3, y: y - h / 2 + k * 3 })
+    return make('image', p, { ...photoProps(a), w, h, x: x - w / 2 + k * 3, y: y - h / 2 + k * 3 })
   }
   async function upload(files, xy, replaceId) {
     try {
@@ -132,7 +157,7 @@ export default function Editor({
     if (data.asset !== undefined) {
       const slot = slotAt(xy)
       if (slot) {
-        patch(p.assets[data.asset], null, [slot.id], true)
+        patch(photoProps(p.assets[data.asset]), null, [slot.id], true)
         select([slot.id])
         return
       }
@@ -164,6 +189,7 @@ export default function Editor({
     open('day')
   }
   function close() {
+    setSession(null)
     open('')
   }
   function back(redo) {
@@ -196,11 +222,7 @@ export default function Editor({
       if (cmd) {
         if (k === 'z' || k === 'y') back(e.shiftKey || k === 'y')
         else if (k === 'a') select(page.items.filter((i) => !i.hidden).map((i) => i.id))
-        else if (k === 'c') clip.current = selected
-        else if (k === 'x') {
-          clip.current = selected
-          remove()
-        } else if (k === 'v') duplicate(clip.current)
+        else if (k === 'c' || k === 'x' || k === 'v') return
         else if (k === 'd') duplicate()
         else if (k === 'g') group(e.shiftKey)
         else return
@@ -223,7 +245,29 @@ export default function Editor({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  useEffect(() => {
+    function copy(e) {
+      if (dialog || modal || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable || !selected.length) return
+      clip.current = selected
+      clipToken.current = uid()
+      e.clipboardData.setData('text/plain', 'DayMark 图层')
+      e.clipboardData.setData('application/x-daymark-token', clipToken.current)
+      e.preventDefault()
+      if (e.type === 'cut') remove()
+    }
+    function paste(e) {
+      if (dialog || modal || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable) return
+      const images = [...(e.clipboardData?.items || [])].filter(item => item.kind === 'file' && item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean)
+      if (images.length) { e.preventDefault(); upload(images, pastePoint.current || [p.w / 2, p.h / 2]) }
+      else if (clip.current.length && e.clipboardData?.getData('application/x-daymark-token') === clipToken.current) { e.preventDefault(); duplicate(clip.current) }
+    }
+    window.addEventListener('copy', copy)
+    window.addEventListener('cut', copy)
+    window.addEventListener('paste', paste)
+    return () => { window.removeEventListener('copy',copy); window.removeEventListener('cut',copy); window.removeEventListener('paste',paste) }
+  })
   const ctx = {
+    cutout,
     p,
     page,
     sel,
@@ -234,6 +278,7 @@ export default function Editor({
     patchPage,
     add,
     upload,
+    pastePoint,
     replace,
     editDay,
     editText,
@@ -308,7 +353,7 @@ export default function Editor({
       </div>
       <div className="workspace">
         <Library ctx={ctx} />
-        <Stage ctx={ctx} />
+        <Stage ctx={ctx} screenScale={screenScale} />
         <Inspector ctx={ctx} />
       </div>
       <div className="timeline">
@@ -397,6 +442,7 @@ export default function Editor({
       )}
       {modal === 'day' && edit && <Day {...{ ctx, day, setDay, edit }} />}
       {modal === 'repeat' && <Repeat ctx={ctx} />}
+      {modal === 'cutout' && session && <Cutout session={session} close={close} finish={finishCutout} />}
     </main>
   )
 }
@@ -469,12 +515,14 @@ function Day({ ctx, day, setDay, edit }) {
             value={st.color || edit.color}
             onChange={(e) => setStyle({ color: e.target.value })}
           />
-          底色
-          <input
-            type="color"
-            value={st.bg && st.bg !== 'none' ? st.bg : (event?.style === 'fill' ? event.color : edit.filled ? edit.fill : page.bg)}
-            onChange={(e) => setStyle({ bg: e.target.value })}
-          />
+        </div>
+        <div className="row">格子底色
+        <Select aria-label="单格背景" value={st.bg === 'none' ? 'transparent' : st.bg ? 'color' : 'inherit'}
+          options={{inherit:'跟随统一设置',color:'自选颜色',transparent:'透明'}}
+          set={value => setStyle({ bg: value === 'transparent' ? 'none' : value === 'color' ? (st.bg && st.bg !== 'none' ? st.bg : edit.fill) : undefined })}/>
+        {st.bg && st.bg !== 'none' && (
+          <input type="color" aria-label="单格底色" value={st.bg} onChange={e => setStyle({bg:e.target.value})}/>
+        )}
         </div>
         <div className="row">
           <h3>固定日期事件</h3>

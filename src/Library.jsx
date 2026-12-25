@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react'
 import {
+  Scissors,
   LayoutTemplate,
   Shapes,
   Image,
@@ -9,7 +10,7 @@ import {
   Upload,
   Search,
   Download,
-  Sticker,
+  ChevronRight,
   PanelLeftClose,
   Plus,
   Trash2,
@@ -25,12 +26,16 @@ import { CollageInput, tileSource } from './Collage.jsx'
 import { validCollage } from './collage.js'
 import { designAssets, isDesignSource } from './design-pack.js'
 import { matches } from './Repeat'
+import { StickerArt } from './stickers/drawing.jsx'
+import { stickerArt, stickerGroups, stickerCount, findStickers } from './stickers/catalog.js'
+import CutoutShelf from './cutout/CutoutShelf'
 const tags = ['模板', '组件', '素材']
-const stickers = {
-  自然花草: '🌷 🌻 🌸 🌹 🌵 🌿 🍁 🌱 🌼 🍀 🌲 🌺',
-  天空天气: '☀️ 🌙 ⭐ 🌈 ☁️ ❄️ 🌊 🌍 🪐 ☔',
-  动物伙伴: '🐈 🐕 🐇 🐼 🦋 🐳 🕊️ 🦊 🐢 🐦',
-  节日旅行: '🎂 🎉 ❤️ 🎈 🎁 🍰 ✈️ 🎄 📷 🎵 🏕️ 🎃',
+const assetFilters = {
+  '': '全部素材',
+  mine: '我的素材',
+  design: '原创设计组件',
+  original: '原创贴纸 · ' + stickerArt.size,
+  ...Object.fromEntries(stickerGroups.map(({ category, items }) => [category, category + ' · ' + items.length])),
 }
 function checkTemplate(t) {
   if (
@@ -85,7 +90,7 @@ function checkTemplate(t) {
         v.cols < 1 ||
         v.cols > 31 ||
         !['short', 'long', 'narrow'].includes(v.weekFormat) ||
-        ![5, 6].includes(v.rows))
+        ![4, 5, 6].includes(v.rows))
     )
       throw Error()
     if (isDesignSource(i.src)) {
@@ -115,6 +120,7 @@ export default function Library({ ctx }) {
   const [tab, setTab] = useState(0),
     [q, search] = useState(''),
     [cat, category] = useState('all'),
+    [assetFilter, setAssetFilter] = useState(''),
     [preview, look] = useState(null),
     [setup, configure] = useState(null),
     [groups, expandGroups] = useState({ calendar: true, text: false, shapes: false })
@@ -221,6 +227,8 @@ export default function Library({ ctx }) {
                 ].map(([value, label, hint]) => (
                   <button
                     key={value}
+                    title={hint}
+                    aria-pressed={props.preset === value}
                     className={props.preset === value ? 'chosen' : ''}
                     onClick={() => {
                       const config =
@@ -232,9 +240,7 @@ export default function Library({ ctx }) {
                       updateSetup(config)
                     }}
                   >
-                    <CalendarDays size={21} />
-                    <b>{label}</b>
-                    <small>{hint}</small>
+                    <b>{label.slice(0,2)}<wbr/>{label.slice(2)}</b>
                   </button>
                 ))}
               </div>
@@ -345,9 +351,9 @@ export default function Library({ ctx }) {
       </div>
     )
   }
-  function designTiles() {
+  function designTiles(query) {
     return designAssets
-      .filter((a) => a.name.includes(q))
+      .filter((a) => a.name.includes(query) || '原创设计组件'.includes(query))
       .map((a) => {
         const w = Math.min(p.w * 0.24, (p.h * 0.24 * a.w) / a.h)
         return item(
@@ -367,6 +373,66 @@ export default function Library({ ctx }) {
           <img draggable={false} src={a.data} alt="" />,
         )
       })
+  }
+  function assetShelf() {
+    const query = q.trim()
+    const overview = !assetFilter && !query
+    const mine = !assetFilter || assetFilter === 'mine'
+    const showFuji = mine && ('山与湖'.includes(query) || '我的素材'.includes(query))
+    const photos = (mine ? p.assets : []).map((a, k) =>
+      (a.name.includes(query) || '我的素材'.includes(query)) &&
+        <div className="cut-asset" key={k}>
+          {item({ asset: k }, a.name + ' ' + (k + 1), <img draggable={false} src={a.src} />)}
+          <Icon title={'抠图 · ' + a.name} onClick={() => ctx.cutout(a)}><Scissors size={14} /></Icon>
+        </div>
+    ).filter(Boolean)
+    const designs = !assetFilter || assetFilter === 'design' ? designTiles(query) : []
+    const results = findStickers(assetFilter, query)
+    return (
+      <>
+        <Select aria-label="素材分类" value={assetFilter} options={assetFilters}
+          set={(value) => { setAssetFilter(value); search('') }} />
+        <div className="scroll stack" key={assetFilter + ':' + query}>
+          {(showFuji || photos.length > 0) && <>
+            <h3>我的素材</h3>
+            <div className="assets">
+              {photos}
+              {showFuji && item(
+                { type: 'image', props: { src: './fuji.png', natural: 1536, nh: 1024,
+                  w: p.w * 0.7, h: (p.w * 0.7) / 1.5 } },
+                '山与湖', <img draggable={false} src={window.fujiArt || './fuji.png'} />,
+              )}
+            </div>
+          </>}
+          {overview && <h3 className="sticker-heading">贴纸 · {stickerCount}</h3>}
+          {results.map(({ category, items }) => (
+            <section className="sticker-group" key={category}>
+              {overview ? (
+                <button className="sticker-more" onClick={() => setAssetFilter(category)}
+                  aria-label={'查看全部' + category}>
+                  {category}<small>{items.length}</small><ChevronRight size={14} />
+                </button>
+              ) : assetFilter !== category && <h3>{category} · {items.length}</h3>}
+              <div className="stickers">
+                {(overview ? items.slice(0, 4) : items).map(({ name, text, artId }) =>
+                  item(
+                    { type: 'sticker', props: { text, artId: artId || '', name: '贴纸 ' + name } },
+                    name,
+                    artId ? <StickerArt art={stickerArt.get(artId)} /> : text,
+                  ),
+                )}
+              </div>
+            </section>
+          ))}
+          {designs.length > 0 && <>
+            <h3>原创设计组件 · {designs.length}</h3>
+            <div className="assets design-assets">{designs}</div>
+          </>}
+          {!showFuji && !photos.length && !designs.length && !results.length &&
+            <small>没有匹配的素材</small>}
+        </div>
+      </>
+    )
   }
   function apply(keep) {
     const t = preview.page
@@ -408,6 +474,7 @@ export default function Library({ ctx }) {
             className={tab === k ? 'on' : ''}
             onClick={() => {
               setTab(tab === k ? -1 : k)
+              setAssetFilter('')
               search('')
             }}
           >
@@ -415,7 +482,14 @@ export default function Library({ ctx }) {
             {tags[k]}
           </button>
         ))}
+        <button className={tab === 'cutout' ? 'on' : ''} onClick={() => {
+          setTab(tab === 'cutout' ? -1 : 'cutout')
+          search('')
+        }}>
+          <Scissors />抠图
+        </button>
       </div>
+      {tab === 'cutout' && <CutoutShelf ctx={ctx} collapse={() => setTab(-1)} />}
       {tab >= 0 && (
         <div className="shelf">
           <div className="row">
@@ -429,9 +503,13 @@ export default function Library({ ctx }) {
             <label className="search">
               <Search size={15} />
               <input
-                placeholder={tab ? '搜索素材分类' : '搜索模板'}
+                placeholder={tab ? '搜索素材或分类' : '搜索模板'}
                 value={q}
-                onChange={(e) => search(e.target.value)}
+                type="search"
+                onChange={(e) => {
+                  if (tab === 2) setAssetFilter('')
+                  search(e.target.value)
+                }}
               />
             </label>
           )}
@@ -592,49 +670,12 @@ export default function Library({ ctx }) {
                 accept="image/*"
                 onChange={(e) => {
                   upload(e.target.files)
+                  setAssetFilter('')
+                  search('')
                   e.target.value = ''
                 }}
               />
-              <div className="scroll stack">
-                <h3>我的素材</h3>
-                <div className="assets">
-                  {p.assets.map((a, k) =>
-                    a.name.includes(q)
-                      ? item({ asset: k }, a.name + ' ' + (k + 1), <img draggable={false} src={a.src} />)
-                      : null,
-                  )}
-                  {item(
-                    {
-                      type: 'image',
-                      props: {
-                        src: './fuji.png',
-                        natural: 1536,
-                        nh: 1024,
-                        w: p.w * 0.7,
-                        h: (p.w * 0.7) / 1.5,
-                      },
-                    },
-                    '山与湖',
-                    <img draggable={false} src={window.fujiArt || './fuji.png'} />,
-                  )}
-                </div>
-                <h3>原创设计组件 · 12</h3>
-                <div className="assets design-assets">{designTiles()}</div>
-                {Object.entries(stickers)
-                  .filter(([k, v]) => (k + v).includes(q))
-                  .map(([k, v]) => (
-                    <React.Fragment key={k}>
-                      <h3>{k}</h3>
-                      <div className="stickers">
-                        {v
-                          .split(' ')
-                          .map((t) =>
-                            item({ type: 'sticker', props: { text: t, name: '贴纸 ' + t } }, t, t),
-                          )}
-                      </div>
-                    </React.Fragment>
-                  ))}
-              </div>
+              {assetShelf()}
             </>
           )}
         </div>

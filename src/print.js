@@ -85,8 +85,8 @@ function mirrorEdges(el, w, h, index) {
       el.after(use)
     }
 }
-export async function printProject(p, progress) {
-  const doc = await PDFDocument.create(),
+export async function printProject(p, progress, singleFormat = null) {
+  const doc = singleFormat ? null : await PDFDocument.create(),
     files = {},
     cache = new Map()
   const bleed = p.bleed ? 3 : 0,
@@ -130,9 +130,10 @@ export async function printProject(p, progress) {
       URL.revokeObjectURL(url)
     }
     const name = 'DayMark_' + (m + 1) + '月'
-    files[name + '.png'] = pngDensity(await bytes(canvas, 'png'), dpi)
-    const jpg = setJpgDensity(await bytes(canvas, 'jpeg'), dpi)
-    files[name + '.jpg'] = jpg
+    if (!singleFormat || singleFormat === 'png') files[name + '.png'] = pngDensity(await bytes(canvas, 'png'), dpi)
+    const jpg = !singleFormat || singleFormat === 'jpg' ? setJpgDensity(await bytes(canvas, 'jpeg'), dpi) : null
+    if (jpg) files[name + '.jpg'] = jpg
+    if (singleFormat) { canvas.width = 0; continue }
     const page = doc.addPage([width * mm, height * mm])
     page.setTrimBox(margin * mm, margin * mm, p.w * mm, p.h * mm)
     page.setBleedBox(
@@ -144,6 +145,7 @@ export async function printProject(p, progress) {
     page.drawImage(await doc.embedJpg(jpg), { x: 0, y: 0, width: width * mm, height: height * mm })
     canvas.width = 0
   }
+  if (singleFormat) return { files, order, dpi }
   progress('正在打包文件…')
   files['DayMark_' + p.year + '.pdf'] = await doc.save()
   files['打印说明.txt'] = strToU8(

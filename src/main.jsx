@@ -27,6 +27,7 @@ import { project, empty, builtin, resize, months, uid, units, kind, languages } 
 import { isDesignSource } from './design-pack.js'
 import { Icon, Modal, saveBlob } from './ui'
 import Setup from './Setup'
+import { loadScale, saveScale } from './ScreenCalibration'
 import Editor from './Editor'
 import Export from './Export'
 import './style.css'
@@ -84,7 +85,7 @@ function validPage(v) {
             Number.isInteger(i.cols) &&
             i.cols > 0 &&
             i.cols <= 31 &&
-            [5, 6].includes(i.rows))),
+            [4, 5, 6].includes(i.rows))),
     )
   )
 }
@@ -117,6 +118,12 @@ function validProject(x) {
   )
 }
 function App({ initial, initialTemplates, temporary }) {
+  const [screenScale, setScale] = useState(loadScale)
+  function calibrate(value) {
+    setScale(value)
+    const saved = saveScale(value)
+    notify(!saved ? '校准仅在当前页面生效' : value ? '已校准 · 进入编辑器后以实际尺寸显示' : '已清除屏幕校准')
+  }
   const [p, put] = useState(initial),
     [templates, store] = useState(initialTemplates),
     [step, go] = useState(initial.started ? 1 : 0),
@@ -360,10 +367,11 @@ function App({ initial, initialTemplates, temporary }) {
           <button onClick={backup}>备份项目</button>
         </div>
       )}
-      {step === 0 && <Setup {...{ p, start, draft, setDraft }} />}
+      {step === 0 && <Setup {...{ p, start, draft, setDraft, screenScale, calibrate }} />}
       {step === 1 && (
         <Editor
           key={p.id}
+          screenScale={screenScale}
           {...common}
           {...{
             undo,
@@ -442,10 +450,17 @@ function App({ initial, initialTemplates, temporary }) {
         <Modal title="DayMark 使用帮助" close={() => show('')}>
           <h3>01　选择尺寸</h3>
           <p>按裁切后的成品尺寸设置宽高，支持 10–1000 mm。示例日历将带入一月，也可以选择空白纸张。</p>
+          <p>点击实时预览旁的尺子，用手机或银行卡校准。编辑器中的 100% 会使用这个比例。换屏幕或调整显示缩放后，请重新校准。</p>
           <h3>02　设计日历</h3>
           <p>
             在组件页先设置内容，再添加到画布中央。素材可直接拖入画布。双击日期添加纪念日，双击文字直接修改。按住
             Shift 多选。中键平移，滚轮缩放，按 0 适合画布。将设计套用到其他月份后，月份和网格会自动更新。
+          </p>
+          <p>
+            截图后按 Ctrl + V 粘贴到鼠标位置。拖动图层时，蓝线表示松手后的位置，靠近列表上下边缘可自动滚动，按 Esc 取消。
+          </p>
+          <p>
+            磁铁旁的设置可切换卡片外内容和 5 mm 网格吸附。拖动时优先对齐卡片与其他组件，按住 Alt 可暂时关闭吸附。
           </p>
           <p>
             Ctrl + Z 撤销，Ctrl + Shift + Z 重做，Ctrl + C / V 复制粘贴，Ctrl + D 创建副本，Ctrl + G
@@ -453,7 +468,7 @@ function App({ initial, initialTemplates, temporary }) {
           </p>
           <h3>03　导出文件</h3>
           <p>
-            检查所选月份，生成 PNG、JPG 和合并 PDF。成品线内 5 mm
+            点击月份下方的 PNG 或 JPG 单独下载图片，也可以勾选月份打包下载图片和合并 PDF。成品线内 5 mm
             为安全区。如需满版印刷，可手动把背景照片延伸至 3 mm
             出血线。未旋转且紧贴裁切线的照片会自动镜像补出血，打印时选择实际大小。
           </p>

@@ -1,5 +1,7 @@
 import React from 'react'
 import { CollageArt } from './Collage.jsx'
+import { StickerArt } from './stickers/drawing.jsx'
+import { stickerArt } from './stickers/catalog.js'
 import { layout } from './model'
 import { resolveDesignSource } from './design-pack.js'
 const anchor = { left: 'start', right: 'end', center: 'middle' }
@@ -26,7 +28,7 @@ export function Glyph({ shape, w, h, ...props }) {
 function GridBackdrop({ grid, header }) {
   const paintId = React.useId()
   const top = grid.fullBackdrop ? 0 : header
-  const rect = { y: top, width: grid.w, height: grid.h - top, rx: 0.6 }
+  const rect = { y: top, width: grid.w, height: grid.h - top, rx: Math.max(0, Math.min(grid.gridRadius ?? 0.6, grid.w / 2, (grid.h - top) / 2)) }
   const accent = grid.accentColor || '#c2cfdc'
   return (
     <g>
@@ -266,6 +268,8 @@ function Element({ i, year, m, events, onDay }) {
     )
   if (type === 'shape') return <Glyph shape={i.shape} w={w} h={h} fill={i.color} />
   const sticker = type === 'sticker'
+  if (sticker && stickerArt.has(i.artId))
+    return <StickerArt art={stickerArt.get(i.artId)} width={w} height={h} />
   const lines = content(i, year, m).split('\n')
   const wanted = sticker ? Math.min(w, h) * 0.85 : i.size
   const longest = Math.max(1, ...lines.map((line) => Array.from(line).length))

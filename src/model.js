@@ -121,6 +121,7 @@ export function make(type, p, options = {}) {
       weekFill: '#49763f',
       gridBackdrop: false,
       gridBackground: '#fff9ee',
+      gridRadius: 0.6,
       gridFinish: 'solid',
       fullBackdrop: false,
       accentColor: '#c2cfdc',
@@ -141,7 +142,7 @@ export function make(type, p, options = {}) {
     },
     shape: { shape: 'rect', color: '#eb694c', w: s * 0.3, h: s * 0.3 },
     image: { w: w * 0.7, h: h * 0.38, fit: 'xMidYMid slice' },
-    sticker: { w: s * 0.19, h: s * 0.19, text: '🌻' },
+    sticker: { w: s * 0.19, h: s * 0.19, text: '🌻', artId: '' },
   }
   const item = { ...base, ...config[type], ...options }
   if (type === 'collage' && !validCollage(item)) item.variants = pickVariants(item.text)
@@ -242,7 +243,7 @@ export function resize(page, from, to, scale = true) {
   const k = scale ? Math.min(to.w / from.w, to.h / from.h) : 1
   const items = page.items.map((it) => {
     const val = { ...it, x: (it.x - from.w / 2) * k + to.w / 2, y: (it.y - from.h / 2) * k + to.h / 2 }
-    for (const key of ['w', 'h', 'size', 'spacing', 'weekOffset', 'weekSize', 'gapX', 'gapY', 'lineWidth'])
+    for (const key of ['w', 'h', 'size', 'spacing', 'weekOffset', 'weekSize', 'gapX', 'gapY', 'lineWidth', 'gridRadius'])
       if (it[key]) val[key] = it[key] * k
     if (it.days)
       val.days = Object.fromEntries(

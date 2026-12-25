@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { builtin, presets, empty, units, round, resize } from './model'
+import ScreenCalibration from './ScreenCalibration'
 import { Paper } from './Art'
 import { Icon, Select, Modal, Num } from './ui'
 function Sheet({ i, land }) {
@@ -33,9 +34,7 @@ function Sheet({ i, land }) {
         strokeLinejoin="round"
       >
         <path
-          d={
-            'M0 1Q0 0 1 0H' + (w - 8) + 'l8 8V' + (h - 1) + 'q0 1 -1 1H1Q0 ' + h + ' 0 ' + (h - 1) + 'Z'
-          }
+          d={'M0 1Q0 0 1 0H' + (w - 8) + 'l8 8V' + (h - 1) + 'q0 1 -1 1H1Q0 ' + h + ' 0 ' + (h - 1) + 'Z'}
           fill="var(--sheet)"
         />
         <path d={'M' + (w - 8) + ' 0v8h8'} fill="white" />
@@ -43,7 +42,7 @@ function Sheet({ i, land }) {
     </svg>
   )
 }
-export default function Setup({ p, start, draft, setDraft }) {
+export default function Setup({ p, start, draft, setDraft, screenScale, calibrate }) {
   const { w, h, unit, custom, example } = draft,
     land = w > h,
     ratio = units[unit]
@@ -57,7 +56,8 @@ export default function Setup({ p, start, draft, setDraft }) {
   const update = (obj) => setDraft((prev) => ({ ...prev, ...obj }))
   const [m, month] = useState(p.started ? p.m : 0),
     [large, expand] = useState(false),
-    [confirm, ask] = useState(false)
+    [confirm, ask] = useState(false),
+    [calibrating, showCalibration] = useState(false)
   const idx = custom ? 5 : presets.findIndex(([, a, b]) => Math.min(w, h) === a && Math.max(w, h) === b)
   const changed = p.started && (w !== p.w || h !== p.h)
   const paper = { ...p, w, h }
@@ -73,9 +73,15 @@ export default function Setup({ p, start, draft, setDraft }) {
           <Eye size={18} />
           实时预览
         </strong>
-        <Icon title={large ? '退出全屏' : '放大预览'} onClick={() => expand(!large)}>
-          {large ? <Minimize2 /> : <Expand />}
-        </Icon>
+        <div className="row">
+          <button className="btn" title="实物尺寸校准" onClick={() => showCalibration(true)}>
+            <Ruler size={16} />
+            <span>实物尺寸校准</span>
+          </button>
+          <Icon title={large ? '退出全屏' : '放大预览'} onClick={() => expand(!large)}>
+            {large ? <Minimize2 /> : <Expand />}
+          </Icon>
+        </div>
       </div>
       <div className="display">
         <div
@@ -240,6 +246,20 @@ export default function Setup({ p, start, draft, setDraft }) {
           </div>
           <p>等比缩放会将原版面居中放入新纸张。保留实际大小时，请检查边缘内容是否被裁切。</p>
         </Modal>
+      )}
+      {calibrating && (
+        <ScreenCalibration
+          w={w}
+          h={h}
+          saved={screenScale}
+          close={() => showCalibration(false)}
+          save={(value) => {
+            calibrate(value)
+            showCalibration(false)
+          }}
+        >
+          <Paper p={paper} page={page} m={m} />
+        </ScreenCalibration>
       )}
     </main>
   )

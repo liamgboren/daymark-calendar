@@ -1,0 +1,434 @@
+.cut-shelf .scroll {
+  padding: 0 13px 16px 0;
+}
+.cut-upload {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: 124px;
+  border-radius: 12px;
+  color: #5930b7;
+  background: #f4f0ff;
+  border: 1px dashed #bda7fa;
+  gap: 4px;
+}
+.cut-upload:hover {
+  background: #eee6ff;
+}
+.cut-upload small {
+  color: #705799;
+}
+.cut-upload strong {
+  margin-top: 4px;
+}
+.cut-shelf .assets,
+.assets:has(.cut-asset) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cut-shelf .assets > button,
+.cut-asset {
+  min-width: 0;
+  position: relative;
+}
+.cut-asset button:first-child {
+  width: 100%;
+}
+.cut-asset .icon {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  color: #fff;
+  background: #17151fba;
+  backdrop-filter: blur(6px);
+}
+.cut-asset .icon:hover:not(:disabled) {
+  background: #804ce9;
+}
+.cut-shelf .cut-asset img {
+  object-fit: contain;
+  background: #f1eff5;
+  padding: 5px;
+}
+.cut-shelf .assets button:first-child:hover img,
+.cut-shelf .assets > button:hover img {
+  outline: 2px solid #9467f0;
+  outline-offset: -2px;
+}
+.inspector .cut-photo {
+  color: #6133c4;
+  border-color: #dacbf9;
+  background: #f7f3ff;
+  font-weight: 600;
+}
+
+.cut-dialog {
+  --violet: #8554ef;
+  --lime: #ddff61;
+  padding: 0;
+  border: 1px solid #39383d;
+  border-radius: 22px;
+  color: #fff;
+  width: min(920px, 96vw);
+  max-width: 100vw;
+  height: min(880px, 94dvh);
+  max-height: 100dvh;
+  background: #151417;
+  box-shadow: 0 24px 90px #100b2370;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  user-select: none;
+  font-size: 14px;
+}
+.cut-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cut-dialog::backdrop {
+  background: #15141aaa;
+  backdrop-filter: blur(5px);
+}
+.cut-dialog button:focus-visible {
+  outline-color: var(--lime);
+  outline-offset: -2px;
+}
+.cut-dialog .icon:hover:not(:disabled),
+.cut-dialog button:hover:not(:disabled, .cut-apply, .cut-divider) {
+  background: #ffffff1c;
+  color: white;
+}
+.cut-head,
+.cut-history,
+.cut-views,
+.cut-tools,
+.cut-tools label,
+.cut-bottom,
+.cut-zoom,
+.cut-busy {
+  display: flex;
+  align-items: center;
+}
+.cut-head {
+  height: 66px;
+  flex: none;
+  padding: 0 18px;
+  gap: 10px;
+  position: relative;
+}
+.cut-head h2 {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.cut-file {
+  color: #b6b4be;
+  max-width: calc(50% - 208px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.cut-history {
+  margin-left: auto;
+  gap: 4px;
+}
+.cut-views {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px;
+  border-radius: 12px;
+  background: #29282d;
+}
+.cut-views button {
+  width: 62px;
+  padding: 6px 0;
+  font-size: 13px;
+  border-radius: 9px;
+  color: #c7c5cc;
+}
+.cut-views button[aria-pressed='true'] {
+  background: #504e56;
+  color: white;
+}
+.cut-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #09090b;
+  touch-action: none;
+  isolation: isolate;
+}
+.cut-photo-frame {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: crosshair;
+  background: repeating-conic-gradient(#8b58ef 0 25%, #371771 0 50%) 50% / 24px 24px;
+}
+.cut-photo-frame img,
+.cut-photo-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.cut-photo-frame.mode-对比 img {
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+}
+.cut-photo-frame.mode-透明 img {
+  visibility: hidden;
+}
+.cut-photo-frame.mode-修边 {
+  background: #171522;
+}
+.cut-photo-frame.mode-修边 img {
+  opacity: 0.4;
+}
+.cut-photo-frame.tool-hand,
+.cut-photo-frame.tool-border {
+  cursor: grab;
+}
+.cut-photo-frame.tool-hand:active {
+  cursor: grabbing;
+}
+.cut-photo-frame.tool-erase,
+.cut-photo-frame.tool-brush {
+  cursor: none;
+}
+.cut-cursor {
+  display: none;
+  width: var(--brush);
+  height: var(--brush);
+  transform: translate(-50%, -50%);
+  position: absolute;
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #0009,
+    inset 0 0 0 1px #0009;
+  background: #ffffff30;
+  pointer-events: none;
+}
+.cut-photo-frame:not(.tool-erase, .tool-brush) .cut-cursor {
+  visibility: hidden;
+}
+.cut-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  transform: translateX(-50%);
+  width: 22px;
+  cursor: ew-resize;
+  touch-action: none;
+  color: #1f1d25;
+  overflow: visible;
+}
+.cut-divider::before {
+  content: '';
+  position: absolute;
+  inset: 0 10px;
+  background: #fff;
+  box-shadow: 0 0 4px #0004;
+}
+.cut-divider::after {
+  content: '';
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  position: absolute;
+  box-shadow: 0 2px 8px #17142340;
+}
+.cut-divider svg {
+  z-index: 1;
+  stroke-width: 2.4;
+}
+.cut-zoom,
+.cut-busy {
+  background: #19171de6;
+  position: absolute;
+  border: 1px solid #ffffff29;
+  border-radius: 11px;
+  backdrop-filter: blur(12px);
+}
+.cut-zoom {
+  bottom: 14px;
+  right: 14px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cut-zoom button:nth-child(2) {
+  min-width: 42px;
+  height: 32px;
+  border-radius: 6px;
+}
+.cut-busy {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 20px;
+  gap: 10px;
+  white-space: nowrap;
+}
+.cut-busy svg {
+  animation: cut-spin 1s linear infinite;
+  color: var(--lime);
+}
+@keyframes cut-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.cut-tools {
+  gap: 8px;
+  padding: 13px 22px;
+  border-bottom: 1px solid #ffffff15;
+}
+.cut-tools button {
+  color: #d4d1db;
+  height: 40px;
+  min-width: 76px;
+  border-radius: 11px;
+  padding: 0 12px;
+}
+.cut-tools button[aria-pressed='true'] {
+  background: #312e3a;
+  color: var(--lime);
+  font-weight: 600;
+}
+.cut-tools label {
+  margin-left: auto;
+  font-size: 12px;
+  color: #d6d4db;
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.cut-tools input {
+  accent-color: var(--lime);
+  width: clamp(90px, 13vw, 160px);
+  cursor: pointer;
+}
+.cut-operation {
+  display: flex;
+  margin-left: auto;
+  gap: 4px;
+}
+.cut-tools .cut-operation button {
+  height: 34px;
+  min-width: 66px;
+  font-size: 13px;
+  padding: 0 8px;
+  gap: 4px;
+  flex-direction: row;
+}
+.cut-bottom {
+  min-height: 78px;
+  padding: 14px 24px;
+  gap: 10px;
+}
+.cut-bottom [role='status'] {
+  margin-right: auto;
+  color: #bcb9c6;
+  font-size: 13px;
+}
+.cut-bottom .cut-error[role='status'] {
+  color: #ffc4a7;
+}
+.cut-bottom button {
+  white-space: nowrap;
+  font-weight: 600;
+  background: #2d2b33;
+  height: 44px;
+  border-radius: 12px;
+  padding: 0 16px;
+}
+.cut-bottom .icon {
+  padding: 0 12px;
+}
+.cut-bottom .cut-apply {
+  min-width: 164px;
+  background: var(--violet);
+  font-size: 15px;
+}
+.cut-bottom .cut-apply:hover:not(:disabled) {
+  background: #9569f8;
+}
+@media (max-width: 760px) {
+  .cut-operation {
+    width: 100%;
+    justify-content: center;
+  }
+  .cut-dialog {
+    border: none;
+    border-radius: 0;
+    width: 100vw;
+    height: 100dvh;
+  }
+  .cut-head {
+    height: 52px;
+    padding: 0 5px;
+    gap: 2px;
+  }
+  .cut-history {
+    gap: 0;
+  }
+  .cut-history .icon,
+  .cut-head > .icon {
+    min-width: 28px;
+  }
+  .cut-file {
+    display: none;
+  }
+  .cut-views button {
+    width: 44px;
+  }
+  .cut-tools,
+  .cut-bottom {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px;
+  }
+  .cut-tools button {
+    flex-direction: column;
+    height: 50px;
+    padding: 4px;
+    font-size: 12px;
+    min-width: 15%;
+    gap: 4px;
+  }
+  .cut-tools label,
+  .cut-bottom [role='status'] {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .cut-tools input {
+    width: 55%;
+  }
+  .cut-bottom button {
+    font-size: 13px;
+    padding: 0 10px;
+    height: 39px;
+  }
+  .cut-bottom .cut-apply {
+    min-width: 120px;
+  }
+}
+@media (max-height: 520px) {
+  .cut-head,
+  .cut-tools,
+  .cut-bottom {
+    min-height: 0;
+    height: auto;
+    padding: 4px 10px;
+  }
+  .cut-dialog {
+    height: 100dvh;
+  }
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { Select, Num } from './ui'
 import { fonts, layout, units } from './model'
 
@@ -13,7 +13,7 @@ function Swatch({ label, value, onChange }) {
   )
 }
 
-export function GridBackgroundSettings({ grids, update }) {
+export function GridBackgroundSettings({ grids, update, unit = 'mm' }) {
   const grid = grids[0]
   const finishOf = (item) => (item.gridBackdrop ? item.gridFinish || 'solid' : 'none')
   const finish = grids.every((item) => finishOf(item) === finishOf(grid)) ? finishOf(grid) : ''
@@ -36,11 +36,23 @@ export function GridBackgroundSettings({ grids, update }) {
         />
       </div>
       {finish && finish !== 'none' && (
-        <Swatch
-          label="背景色"
-          value={grid.gridBackground || '#fff9ee'}
-          onChange={(gridBackground) => update({ gridBackground })}
-        />
+        <>
+          <Swatch
+            label="背景色"
+            value={grid.gridBackground || '#fff9ee'}
+            onChange={(gridBackground) => update({ gridBackground })}
+          />
+          <Num
+            label="背景圆角"
+            aria-label="背景圆角"
+            min={0}
+            max={Math.min(grid.w, grid.h) / 2 / units[unit]}
+            value={(grid.gridRadius ?? 0.6) / units[unit]}
+            suffix={unit}
+            live
+            set={(n) => update({ gridRadius: n * units[unit] })}
+          />
+        </>
       )}
       {['gradient', 'dots'].includes(finish) && (
         <Swatch
@@ -77,9 +89,7 @@ export function GridAddSettings({ grid, project, update }) {
           set={(value) => update({ filled: value === 'solid' })}
         />
       </div>
-      {grid.filled && (
-        <Swatch label="格子底色" value={grid.fill} onChange={(fill) => update({ fill })} />
-      )}
+      {grid.filled && <Swatch label="格子底色" value={grid.fill} onChange={(fill) => update({ fill })} />}
       {[
         ['gapX', '列间距', cw],
         ['gapY', '行间距', ch],
@@ -97,55 +107,7 @@ export function GridAddSettings({ grid, project, update }) {
           />
         </div>
       ))}
-      <GridBackgroundSettings grids={[grid]} update={update} />
+      <GridBackgroundSettings grids={[grid]} update={update} unit={project.unit} />
     </>
-  )
-}
-
-export function DayBackgroundSettings({ grid, project, page, update }) {
-  const [chosen, choose] = useState(1)
-  const { count } = layout(grid, project.year, project.m)
-  const day = Math.min(chosen, count)
-  const style = grid.days?.[day] || {}
-  const mode = style.bg === 'none' ? 'transparent' : style.bg ? 'color' : 'inherit'
-  const event = page.events?.[day]
-  const defaultColor =
-    event?.style === 'fill'
-      ? event.color
-      : grid.filled
-        ? grid.fill
-        : grid.gridBackdrop
-          ? grid.gridBackground
-          : page.bg
-  function setColor(bg) {
-    const next = { ...style }
-    if (bg) next.bg = bg
-    else delete next.bg
-    const days = { ...grid.days }
-    if (Object.keys(next).length) days[day] = next
-    else delete days[day]
-    update({ days })
-  }
-  return (
-    <details className="single-day-background">
-      <summary>单个日期格背景</summary>
-      <div className="setup-control">
-        <Select
-          aria-label="选择日期"
-          value={day}
-          options={Object.fromEntries(
-            Array.from({ length: count }, (_, k) => [k + 1, `${project.m + 1} 月 ${k + 1} 日`]),
-          )}
-          set={(n) => choose(Number(n))}
-        />
-        <Select
-          aria-label="单格背景"
-          value={mode}
-          options={{ inherit: '跟随统一设置', color: '自选颜色', transparent: '透明' }}
-          set={(v) => setColor(v === 'color' ? defaultColor : v === 'transparent' ? 'none' : null)}
-        />
-        {mode === 'color' && <Swatch label="单格底色" value={style.bg} onChange={setColor} />}
-      </div>
-    </details>
   )
 }

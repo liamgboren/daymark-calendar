@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import {
+  Scissors,
   Trash2,
   Copy,
   LockKeyhole,
@@ -19,7 +20,8 @@ import {
   PanelRightOpen,
 } from 'lucide-react'
 import { Num, Icon, Select, Toggle } from './ui'
-import { GridBackgroundSettings, DayBackgroundSettings } from './GridSettings'
+import { GridBackgroundSettings } from './GridSettings'
+import { isDesignSource } from './design-pack.js'
 import { uid, kind, fonts, units, languages, shapes, layout, warnings, empty } from './model'
 const options = (keys) => Object.fromEntries(keys.map((t) => [t, t]))
 function Color({ label, value, set }) {
@@ -29,6 +31,16 @@ function Color({ label, value, set }) {
       <input type="color" value={value || '#ffffff'} onChange={(e) => set(e.target.value)} />
       <small>{value || '混合'}</small>
     </label>
+  )
+}
+function TextSection({ grid, children }) {
+  return grid ? (
+    <details className="grid-section">
+      <summary>日期数字</summary>
+      <div className="stack">{children}</div>
+    </details>
+  ) : (
+    <>{children}</>
   )
 }
 function Properties({ ctx }) {
@@ -83,6 +95,7 @@ function Properties({ ctx }) {
       <div className="field">
         {label}
         <Select
+          aria-label={label}
           value={get(k) ?? ''}
           options={get(k) == null ? { '': '混合', ...values } : values}
           set={(v) => v !== '' && set(k, numeric ? +v : v)}
@@ -113,6 +126,12 @@ function Properties({ ctx }) {
         {!multi && i.type === 'image' && (
           <button className="btn" onClick={() => replace(i)}>
             替换照片
+          </button>
+        )}
+        {!multi && i.type === 'image' && i.src && !isDesignSource(i.src) && (
+          <button className="btn cut-photo" onClick={() => ctx.cutout(i)}>
+            <Scissors size={16} />
+            抠图为新图层
           </button>
         )}
       </div>
@@ -159,6 +178,12 @@ function Properties({ ctx }) {
       </div>
       {type === 'image' && (
         <>
+          {!multi && i.src && !isDesignSource(i.src) && (
+            <button className="btn cut-photo" onClick={() => ctx.cutout(i, i)}>
+              <Scissors size={16} />
+              {p.assets.some((a) => a.src === i.src && a.cutout) ? '编辑抠图' : '抠图'}
+            </button>
+          )}
           {!multi && (
             <button className="btn" onClick={() => replace(i)}>
               替换照片
@@ -178,69 +203,101 @@ function Properties({ ctx }) {
       {type === 'shape' && selectField('shape', '形状', shapes)}
       {grid && (
         <>
-          {!multi && <DayBackgroundSettings grid={i} project={p} page={page} update={patch}/>}
           {!multi && (
             <button className="btn" onClick={() => editDay(i, 1)}>
-              单日样式与事件
+              编辑单个日期与事件
             </button>
           )}
-          <h4>日历布局</h4>
-          {toggle('free', '连续排列日期')}
-          {i.free ? (
-            number('cols', '列数', 1, 1, 31, '列', 1)
-          ) : (
-            <>
-              {toggle('showWeek', '显示星期标题')}
-              {selectField(
-                'start',
-                '每周起始日',
-                ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
-                true,
+          <details className="grid-section" open>
+            <summary>日历布局</summary>
+            <div className="stack">
+              <div className="field">
+                排列方式
+                <Select
+                  aria-label="排列方式"
+                  value={i.free ? 'sequence' : 'calendar'}
+                  options={{ calendar: '按星期排列', sequence: '日期连续排列' }}
+                  set={(value) =>
+                    patch((o) => {
+                      const previous = layout(o, p.year, p.m),
+                        next = layout({ ...o, free: value === 'sequence' }, p.year, p.m)
+                      return { free: value === 'sequence', h: (o.h * previous.ch) / next.ch }
+                    })
+                  }
+                />
+              </div>
+              {i.free ? (
+                <>
+                  <small>从 1 号开始逐行填满，不留星期空位。</small>
+                  {number('cols', '列数', 1, 1, 31, '列', 1)}
+                </>
+              ) : (
+                <>
+                  {toggle('showWeek', '显示星期标题')}
+                  {selectField(
+                    'start',
+                    '每周起始日',
+                    ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+                    true,
+                  )}
+                  {selectField(
+                    'rows',
+                    '网格行数',
+                    { 4: '自动（4–6 行）', 5: '至少 5 行', 6: '固定 6 行' },
+                    true,
+                  )}
+                  <small>
+                    {i.rows === 5 && ly.rows === 6
+                      ? '本月日期较多，已扩展至 6 行。'
+                      : '按每周 7 天排布，本月共 ' + ly.rows + ' 行。'}
+                  </small>
+                </>
               )}
-              {selectField('rows', '最少行数', { 5: '5 行', 6: '6 行' }, true)}
-              {ly.rows > i.rows && <small>本月日期需要 6 行，已自动扩展。</small>}
-            </>
-          )}
-          <div className="row">
-            <Num label="格宽" min={0.1} value={ly.cw / unit} set={(n) => set('w', n * unit * ly.cols)} />
-            <Num
-              label="格高"
-              min={0.1}
-              value={ly.ch / unit}
-              set={(n) => set('h', n * unit * (ly.rows + (ly.header ? 1 : 0)))}
-            />
-          </div>
-          <div className="row">
-            {number('gapX', '列距', unit, 0)}
-            {number('gapY', '行距', unit, 0)}
-          </div>
-          {selectField('cell', '网格形状', {
-            none: '无格线',
-            rect: '方格',
-            round: '圆角格',
-            circle: '圆形',
-            diamond: '菱形',
-          })}
-          {i.cell !== 'none' && (
-            <>
-              {selectField('lineStyle', '格线样式', { solid: '实线', dashed: '虚线', dotted: '点线' })}
-              {number('lineWidth', '线宽', unit, 0)}
-              {color('lineColor', '格线颜色')}
-            </>
-          )}
-          {toggle('filled', '填充日期底色')}
-          {i.filled && color('fill', '统一格子底色')}
-          <GridBackgroundSettings grids={selected} update={patch}/>
-          {toggle('graphPaper', '印刷细网格')}
-          {i.graphPaper && color('graphColor', '细网格颜色')}
-          {toggle('weekendBadge', '周末星形与圆形')}
-          {i.weekendBadge && color('badgeColor', '周末装饰颜色')}
-          {toggle('digitPad', '日期补零')}
-          {toggle('digitOutline', '日期描边')}
-          {i.digitOutline && color('outlineColor', '描边颜色')}
+            </div>
+          </details>
+          <details className="grid-section">
+            <summary>日期格与间距</summary>
+            <div className="stack">
+              <div className="row">
+                <Num label="格宽" min={0.1} value={ly.cw / unit} set={(n) => set('w', n * unit * ly.cols)} />
+                <Num
+                  label="格高"
+                  min={0.1}
+                  value={ly.ch / unit}
+                  set={(n) => set('h', (n * unit * i.h) / ly.ch)}
+                />
+              </div>
+              <div className="row">
+                {number('gapX', '列距', unit, 0)}
+                {number('gapY', '行距', unit, 0)}
+              </div>
+              {selectField('cell', '网格形状', {
+                none: '无格线',
+                rect: '方格',
+                round: '圆角格',
+                circle: '圆形',
+                diamond: '菱形',
+              })}
+              {i.cell !== 'none' && (
+                <>
+                  {selectField('lineStyle', '格线样式', { solid: '实线', dashed: '虚线', dotted: '点线' })}
+                  {number('lineWidth', '线宽', unit, 0)}
+                  {color('lineColor', '格线颜色')}
+                </>
+              )}
+              {toggle('filled', '填充日期底色')}
+              {i.filled && color('fill', '统一格子底色')}
+            </div>
+          </details>
+          <details className="grid-section">
+            <summary>整个网格背景</summary>
+            <div className="stack">
+              <GridBackgroundSettings grids={selected} update={patch} unit={p.unit} />
+            </div>
+          </details>
         </>
       )}
-      {(grid || type === 'month') && selectField('lang', '语言与地区', languages)}
+      {type === 'month' && selectField('lang', '语言与地区', languages)}
       {type === 'month' &&
         selectField('format', '月份格式', {
           long: '完整',
@@ -251,53 +308,72 @@ function Properties({ ctx }) {
         })}
       {type === 'year' && selectField('format', '年份格式', { full: '四位年份', twoDigit: '两位年份' })}
       {type !== 'grid' && text && toggle('fitText', '文字自动适应宽度')}
-      {type === 'collage' && <>
-        {number('size', '字号', pt, 1, 2000, 'pt')}
-        {selectField('align', '水平对齐', { left: '左对齐', center: '居中', right: '右对齐' })}
-      </>}
+      {type === 'collage' && (
+        <>
+          {number('size', '字号', pt, 1, 2000, 'pt')}
+          {selectField('align', '水平对齐', { left: '左对齐', center: '居中', right: '右对齐' })}
+        </>
+      )}
       {['text', 'collage'].includes(type) && !multi && (
         <button className="btn" onClick={() => editText(i)}>
           修改文字
         </button>
       )}
       {grid && i.showWeek && !i.free && (
-        <>
-          <h4>星期标题</h4>
-          {number('headerRatio', '标题高度占比', 0.01, 0, 40, '%', 1)}
-          {toggle('weekFilled', '星期标题色块')}
-          {i.weekFilled && color('weekFill', '标题背景色')}
-          {selectField('weekFormat', '格式', { narrow: '单字', short: '简写', long: '全称' })}
-          {selectField('weekFont', '字体', options(fonts))}
-          {number('weekSize', '字号', pt, 1, 500, 'pt')}
-          {number('weekOffset', '上下偏移')}
-          {color('weekColor', '星期颜色')}
-        </>
-      )}
-      {text && (
-        <>
-          <h4>{grid ? '日期数字' : '文字样式'}</h4>
-          {selectField('font', '字体', options(fonts))}
-          {number('size', '字号', pt, 1, 2000, 'pt')}
-          <div className="row">
-            {toggle('bold', '加粗')}
-            {!grid && toggle('italic', '斜体')}
+        <details className="grid-section">
+          <summary>星期标题</summary>
+          <div className="stack">
+            {selectField('lang', '星期语言', languages)}
+            {number('headerRatio', '标题高度占比', 0.01, 0, 40, '%', 1)}
+            {toggle('weekFilled', '星期标题色块')}
+            {i.weekFilled && color('weekFill', '标题背景色')}
+            {selectField('weekFormat', '格式', { narrow: '单字', short: '简写', long: '全称' })}
+            {selectField('weekFont', '字体', options(fonts))}
+            {number('weekSize', '字号', pt, 1, 500, 'pt')}
+            {number('weekOffset', '上下偏移')}
+            {color('weekColor', '星期颜色')}
           </div>
-          {selectField('align', '水平对齐', { left: '左对齐', center: '居中', right: '右对齐' })}
-          {grid
-            ? selectField('position', '垂直对齐', { top: '顶部', center: '居中', bottom: '底部' })
-            : number('spacing', '字距')}
-        </>
+        </details>
       )}
-      {selected.every((o) => !['image', 'sticker', 'collage'].includes(o.type)) && color('color', '颜色')}
+      <TextSection grid={grid}>
+        {text && (
+          <>
+            {!grid && <h4>文字样式</h4>}
+            {selectField('font', '字体', options(fonts))}
+            {number('size', '字号', pt, 1, 2000, 'pt')}
+            <div className="row">
+              {toggle('bold', '加粗')}
+              {!grid && toggle('italic', '斜体')}
+            </div>
+            {selectField('align', '水平对齐', { left: '左对齐', center: '居中', right: '右对齐' })}
+            {grid
+              ? selectField('position', '垂直对齐', { top: '顶部', center: '居中', bottom: '底部' })
+              : number('spacing', '字距')}
+          </>
+        )}
+        {selected.every((o) => !['image', 'sticker', 'collage'].includes(o.type)) && color('color', '颜色')}
+        {grid && (
+          <>
+            {selectField('weekendMode', '周末强调', {
+              sun: '仅星期日',
+              both: '周六、周日',
+              off: '不强调',
+            })}
+            {i.weekendMode !== 'off' && color('weekend', '周末颜色')}
+          </>
+        )}
+      </TextSection>
       {grid && (
-        <>
-          {selectField('weekendMode', '周末强调', {
-            sun: '仅星期日',
-            both: '周六、周日',
-            off: '不强调',
-          })}
-          {color('weekend', '周末颜色')}
-        </>
+        <details className="grid-advanced">
+          <summary>更多日期装饰</summary>
+          {toggle('graphPaper', '印刷细网格')}
+          {i.graphPaper && color('graphColor', '细网格颜色')}
+          {toggle('weekendBadge', '周末星形与圆形')}
+          {i.weekendBadge && color('badgeColor', '周末装饰颜色')}
+          {toggle('digitPad', '日期补零')}
+          {toggle('digitOutline', '日期描边')}
+          {i.digitOutline && color('outlineColor', '描边颜色')}
+        </details>
       )}
     </div>
   )
@@ -305,15 +381,103 @@ function Properties({ ctx }) {
 export default function Inspector({ ctx }) {
   const { p, page, selected, sel, select, choose, patchPage, patch, duplicate, remove, group } = ctx
   const [collapsed, setCollapsed] = useState(false)
+  const [insertion, setInsertion] = useState(null)
   const [height, resize] = useState(36),
-    box = useRef()
-  function sort(a, b) {
-    const items = [...page.items],
-      index = items.findIndex((o) => o.id === a),
-      to = items.findIndex((o) => o.id === b)
-    if (index < 0 || to < 0) return
-    items.splice(to, 0, ...items.splice(index, 1))
-    patchPage({ items })
+    box = useRef(),
+    layerList = useRef(),
+    layerDrag = useRef(null),
+    ghost = useRef()
+  function endLayerDrag() {
+    if (layerDrag.current?.frame) cancelAnimationFrame(layerDrag.current.frame)
+    if (ghost.current) ghost.current.hidden = true
+    layerDrag.current = null
+    setInsertion(null)
+  }
+  useEffect(() => {
+    function cancel(e) {
+      if (e.key !== 'Escape' || !layerDrag.current) return
+      e.stopPropagation()
+      endLayerDrag()
+    }
+    window.addEventListener('keydown', cancel, true)
+    window.addEventListener('blur', endLayerDrag)
+    return () => {
+      window.removeEventListener('keydown', cancel, true)
+      window.removeEventListener('blur', endLayerDrag)
+      if (layerDrag.current?.frame) cancelAnimationFrame(layerDrag.current.frame)
+    }
+  }, [])
+  function insideList(e) {
+    const rect = layerList.current.getBoundingClientRect()
+    return (
+      e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom
+    )
+  }
+  function trackLayer(e) {
+    const drag = layerDrag.current
+    if (!drag || drag.pointer !== e.pointerId) return
+    if (!drag.active) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return
+      drag.active = true
+      layerList.current.setPointerCapture(e.pointerId)
+      ghost.current.textContent = drag.name
+      ghost.current.hidden = false
+      drag.frame = requestAnimationFrame(moveLayer)
+    }
+    drag.y = insideList(e) ? e.clientY : null
+    ghost.current.style.left =
+      Math.min(e.clientX + 12, window.innerWidth - ghost.current.offsetWidth - 8) + 'px'
+    ghost.current.style.top = e.clientY + 12 + 'px'
+    setInsertion(drag.y == null ? null : insertionAt(drag.y))
+  }
+  function insertionAt(clientY) {
+    const rows = [...layerList.current.querySelectorAll('[data-layer-id]')]
+    let lo = 0,
+      hi = rows.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      const rect = rows[mid].getBoundingClientRect()
+      if (clientY < rect.top + rect.height / 2) hi = mid
+      else lo = mid + 1
+    }
+    return rows[lo]?.dataset.layerId ?? '__bottom__'
+  }
+  function moveLayer() {
+    const drag = layerDrag.current
+    if (!drag || !layerList.current) return
+    const list = layerList.current,
+      bounds = list.getBoundingClientRect(),
+      margin = Math.min(48, bounds.height / 3)
+    const speed =
+      drag.y < bounds.top + margin
+        ? -Math.min(16, (bounds.top + margin - drag.y) * 0.4)
+        : drag.y > bounds.bottom - margin
+          ? Math.min(16, (drag.y - bounds.bottom + margin) * 0.4)
+          : 0
+    if (
+      speed &&
+      drag.y != null &&
+      (speed > 0 ? list.scrollTop + list.clientHeight < list.scrollHeight : list.scrollTop > 0)
+    ) {
+      list.scrollTop += speed
+      setInsertion(insertionAt(drag.y))
+    }
+    drag.frame = requestAnimationFrame(moveLayer)
+  }
+  function dropLayer(clientY) {
+    const id = layerDrag.current?.id
+    if (!id) return endLayerDrag()
+    const insertion = insertionAt(clientY)
+    const display = [...page.items].reverse(),
+      from = display.findIndex((item) => item.id === id)
+    if (from < 0 || insertion === id) return endLayerDrag()
+    const [item] = display.splice(from, 1)
+    const to = insertion === '__bottom__' ? display.length : display.findIndex((v) => v.id === insertion)
+    if (to >= 0 && to !== from) {
+      display.splice(to, 0, item)
+      patchPage({ items: display.reverse() })
+    }
+    endLayerDrag()
   }
   return (
     <aside className={collapsed ? 'inspector collapsed' : 'inspector'} ref={box} aria-label="属性和图层">
@@ -328,28 +492,28 @@ export default function Inspector({ ctx }) {
         <div className="row">
           {selected.length > 0 && !collapsed && (
             <>
-            {selected.length > 1 && (
-              <Icon title="组合" onClick={() => group()}>
-                <Group size={16} />
+              {selected.length > 1 && (
+                <Icon title="组合" onClick={() => group()}>
+                  <Group size={16} />
+                </Icon>
+              )}
+              {selected.some((i) => i.group) && (
+                <Icon title="取消组合" onClick={() => group(true)}>
+                  <Ungroup size={16} />
+                </Icon>
+              )}
+              <Icon title="复制组件" onClick={() => duplicate()}>
+                <Copy size={16} />
               </Icon>
-            )}
-            {selected.some((i) => i.group) && (
-              <Icon title="取消组合" onClick={() => group(true)}>
-                <Ungroup size={16} />
+              <Icon title="删除组件" onClick={remove}>
+                <Trash2 size={16} />
               </Icon>
-            )}
-            <Icon title="复制组件" onClick={() => duplicate()}>
-              <Copy size={16} />
-            </Icon>
-            <Icon title="删除组件" onClick={remove}>
-              <Trash2 size={16} />
-            </Icon>
             </>
           )}
           <Icon
             title={collapsed ? '展开属性和图层' : '收起属性和图层'}
             aria-expanded={!collapsed}
-            onClick={() => setCollapsed(value => !value)}
+            onClick={() => setCollapsed((value) => !value)}
           >
             {collapsed ? <PanelRightOpen size={18} /> : <PanelRightClose size={18} />}
           </Icon>
@@ -373,17 +537,43 @@ export default function Inspector({ ctx }) {
           <h3>图层 · {page.items.length}</h3>
           <small>双击重命名</small>
         </div>
-        <div className="scroll">
+        <div ref={ghost} hidden className="layer-ghost" aria-hidden="true" />
+        <div
+          className="scroll layer-scroll"
+          ref={layerList}
+          onPointerMove={trackLayer}
+          onPointerUp={(e) => {
+            if (layerDrag.current?.active && insideList(e)) dropLayer(e.clientY)
+            else endLayerDrag()
+          }}
+          onPointerCancel={endLayerDrag}
+          onLostPointerCapture={(e) => {
+            if (!layerList.current?.hasPointerCapture(e.pointerId)) endLayerDrag()
+          }}
+        >
           {[...page.items].reverse().map((i) => {
             const btn = (k, v) => patch({ [k]: v }, null, [i.id], true)
             return (
               <div
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData('layer', i.id)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => sort(e.dataTransfer.getData('layer'), i.id)}
+                onPointerDown={(e) => {
+                  if (e.button !== 0 || e.target.closest('button')) return
+                  layerDrag.current = {
+                    id: i.id,
+                    name: i.name,
+                    x: e.clientX,
+                    y: e.clientY,
+                    pointer: e.pointerId,
+                  }
+                  e.target.setPointerCapture(e.pointerId)
+                }}
                 key={i.id}
-                className={'layer ' + (sel.includes(i.id) ? 'on' : '')}
+                data-layer-id={i.id}
+                className={
+                  'layer ' +
+                  (sel.includes(i.id) ? 'on ' : '') +
+                  (insertion === i.id ? 'insert-before' : '') +
+                  (layerDrag.current?.id === i.id ? ' dragging' : '')
+                }
                 onClick={(e) => choose(i, e.shiftKey || e.ctrlKey)}
               >
                 <GripVertical size={14} />
@@ -417,6 +607,7 @@ export default function Inspector({ ctx }) {
               </div>
             )
           })}
+          {insertion === '__bottom__' && <div className="layer-insert-bottom" />}
           {!page.items.length && <p>添加组件后会显示在这里</p>}
         </div>
       </section>

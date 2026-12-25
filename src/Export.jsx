@@ -13,6 +13,7 @@ import {
 import { months, warnings } from './model'
 import { Toggle, saveBlob, Modal } from './ui'
 import { Paper } from './Art'
+import DomoJumpWave from './DomoJumpWave'
 export default function Export({ p, change, nav, notify }) {
   const [result, save] = useState(null),
     [progress, status] = useState(''),
@@ -34,6 +35,20 @@ export default function Export({ p, change, nav, notify }) {
     } catch (e) {
       console.error(e)
       notify('生成失败，请检查图片和纸张尺寸，或减少选中的月份。')
+    } finally {
+      status('')
+    }
+  }
+  async function downloadSingle(m, format) {
+    status('正在生成 ' + (m + 1) + ' 月图片…')
+    try {
+      const { printProject } = await import('./print')
+      const output = await printProject({ ...p, chosen: [m] }, status, format)
+      const name = 'DayMark_' + (m + 1) + '月.' + format
+      saveBlob(new Blob([output.files[name]], { type: format === 'png' ? 'image/png' : 'image/jpeg' }), name)
+    } catch (e) {
+      console.error(e)
+      notify('图片生成失败，请检查图片和纸张尺寸。')
     } finally {
       status('')
     }
@@ -93,20 +108,27 @@ export default function Export({ p, change, nav, notify }) {
                   <div id={'print-' + m} hidden>
                     <Paper p={p} m={m} page={p.pages[m]} bleed={p.bleed ? 3 : 0} crop={p.crop} />
                   </div>
-                  {result && active ? (
-                    <div className="row">
-                      {['png', 'jpg'].map((t) => (
-                        <button key={t} onClick={() => download('DayMark_' + (m + 1) + '月.' + t)}>
-                          <Download size={14} />
-                          {t.toUpperCase()}
-                        </button>
-                      ))}
-                    </div>
-                  ) : issues.length ? (
+                  {issues.length ? (
                     <small className="warning">{issues.join(' · ')}</small>
                   ) : (
                     <small>检查通过</small>
                   )}
+                  <div className="row single-download">
+                    {['png', 'jpg'].map((format) => {
+                      const name = 'DayMark_' + (m + 1) + '月.' + format
+                      return (
+                        <button
+                          key={format}
+                          disabled={!!progress}
+                          title={'单独下载 ' + (m + 1) + ' 月 ' + format.toUpperCase()}
+                          onClick={() => (result?.files[name] ? download(name) : downloadSingle(m, format))}
+                        >
+                          <Download size={14} />
+                          {format.toUpperCase()}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </article>
               )
             })}
@@ -131,7 +153,7 @@ export default function Export({ p, change, nav, notify }) {
             {count ? <TriangleAlert /> : <Check />}
             {count ? '所选卡片有 ' + count + ' 项提醒' : '没有发现问题'}
           </div>
-          <p>点击卡片可返回对应月份编辑。未设计月份需要确认后才能导出。</p>
+          <p>点击卡片返回编辑器，或点击下方 PNG / JPG 直接下载单张。勾选月份用于打包导出。</p>
           {unfinished.length > 0 && (
             <button
               className="btn"
@@ -201,7 +223,10 @@ export default function Export({ p, change, nav, notify }) {
       )}
       {progress && (
         <div className="shade">
-          <div className="loading">{progress}</div>
+          <div className="loading export-loading">
+            <DomoJumpWave />
+            <small>{progress}</small>
+          </div>
         </div>
       )}
     </main>
